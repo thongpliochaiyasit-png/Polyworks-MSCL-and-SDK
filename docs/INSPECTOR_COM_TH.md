@@ -14,7 +14,14 @@ Workspace Manager (COM class ที่ตั้งในหน้าตั้ง
                IIMCommandCenter::ScriptVariableGetNbValues / ScriptVariableGetValueAsString  (อ่านผลวัด)
 ```
 
-**ผล probe บนเครื่อง 2026 IR6 (8 ธ.ค. 2026):** registry มี `InnovMetric.PolyWorks.WorkspaceManager` = `{741BB2BC-AD45-4AD1-B58E-6DC2F6887A96}` จึงตั้งเป็นค่าเริ่มต้นแล้ว นอกจากนี้ยังพบ CLSID ของ IMInspect หลายรายการ (น่าจะมาจาก PolyWorks หลายเวอร์ชันที่ติดตั้งอยู่) แต่โปรแกรมไม่ได้ใช้โดยตรง เพราะเข้าถึง Inspector ผ่าน Workspace Manager
+**ผล probe บนเครื่องผู้ใช้ (8 ธ.ค. 2026):** เครื่องนี้ติดตั้ง PolyWorks 2025 และ 2026 ไว้ทั้งคู่ จึงต้องใช้ ProgID ที่ระบุเวอร์ชัน
+| ProgID | CLSID |
+|---|---|
+| `InnovMetric.PolyWorks.WorkspaceManager.26` (ค่าเริ่มต้นของโปรแกรม) | `{217032AC-9F14-4091-98A9-3E2F0B5602E7}` |
+| `InnovMetric.PolyWorks.WorkspaceManager.25` (ไม่ใช้) | `{741BB2BC-AD45-4AD1-B58E-6DC2F6887A96}` |
+| `InnovMetric.PolyWorks.IMInspect.26` | `{B29F2698-3F4E-4660-BFC7-D0D681FA0DED}` |
+
+ตอนนี้ ProgID ที่ไม่มีเลขเวอร์ชันชี้ไปที่ .26 อยู่ แต่ถ้าติดตั้งหรือซ่อมเวอร์ชันอื่นภายหลังอาจเปลี่ยนได้ จึงตั้งค่าแบบมีเลขเวอร์ชันไว้ ส่วน Python บนเครื่องเป็น 3.11 แบบ 64 บิต และใช้ comtypes ได้
 
 IID และลำดับเมธอดของแต่ละ interface คัดมาจากไฟล์ IDL ในเอกสาร SDK (ดู `pwt_scan/core/polyworks_com.py`) เอกสาร **ไม่ได้ระบุ CLSID/ProgID ของ Workspace Manager** (อยู่ในไฟล์ `IMWorkspaceManager_i.c` ของ SDK หรือใน registry) จึงต้องกรอกเองในหน้าตั้งค่า โดยหาได้จาก `tools\inspector_probe.py`
 

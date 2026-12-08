@@ -51,8 +51,10 @@ class ProjectConfig:
 class InspectorConfig:
     # COM class of the PolyWorks Workspace Manager (ProgID or "{CLSID}"). The SDK docs give the
     # interface IDs but not this class ID: find it with tools/inspector_probe.py on the PolyWorks PC.
-    # found by tools/inspector_probe.py on the PolyWorks 2026 IR6 PC (registry: InnovMetric.PolyWorks.WorkspaceManager)
-    workspace_manager_class: str = "{741BB2BC-AD45-4AD1-B58E-6DC2F6887A96}"
+    # from tools/inspector_probe.py on the user's PC (PolyWorks 2025 and 2026 both installed):
+    #   InnovMetric.PolyWorks.WorkspaceManager.26 = {217032AC-9F14-4091-98A9-3E2F0B5602E7}  <- 2026
+    #   InnovMetric.PolyWorks.WorkspaceManager.25 = {741BB2BC-AD45-4AD1-B58E-6DC2F6887A96}  <- 2025, do not use
+    workspace_manager_class: str = "InnovMetric.PolyWorks.WorkspaceManager.26"
     macro_dir: str = ""             # folder with step macros (defaults to ./msl)
     serial_property: str = ""       # customizable piece property that receives the serial (empty = skip)
     start_module_if_needed: bool = True   # IIMWorkspaceManager2::ModuleStart when the project is not open
