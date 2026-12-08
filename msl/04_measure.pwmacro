@@ -1,7 +1,15 @@
 # Commands verified in: PolyWorks|Inspector Command Reference (msl/iminspect_CmdDesc.htm)
 # Lines starting with # are removed by the program before sending to Inspector.
 # {{NAME}} is replaced by a quoted MSCL string (or an array literal) before execution.
-# PIECE PLAY_INSPECTION: plays the active measurement sequence
+# From the Command History (IMPart). PIECE PLAY_INSPECTION is NOT used: in the recorded run it
+# opened "DATA REPLACE FROM_FILE BROWSE" (a file dialog), which would block an unattended run.
+# The scan is already imported by step 03; here the recorded alignment + extraction are replayed:
+#   PIECE PLAY_EXTRACTION AUTOMATIC ( "Off" )
+#   ALIGN DATA_ALIGNMENT ACTIVE ( "alignment group 1", "best-fit to ref 1", "Off" )
+#   MEASURE EXTRACT MEASURED ( { "circle 1", "slot 1", ... } )
+#   PIECE PLAY_EXTRACTION AUTOMATIC ( "On" )
 MACRO END_ON_ERROR ( "On" )
-PIECE PLAY_INSPECTION OPTIONS DISABLE_INTERFACE ( "On" )
-PIECE PLAY_INSPECTION
+PIECE PLAY_EXTRACTION AUTOMATIC ( "Off" )
+{{ALIGN_LINE}}
+MEASURE EXTRACT MEASURED ( {{OBJECTS}} )
+PIECE PLAY_EXTRACTION AUTOMATIC ( "On" )

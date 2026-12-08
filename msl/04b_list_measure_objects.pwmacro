@@ -1,0 +1,9 @@
+# Commands verified in: PolyWorks|Inspector Command Reference (msl/iminspect_CmdDesc.htm)
+# Lines starting with # are removed by the program before sending to Inspector.
+# {{NAME}} is replaced by a quoted MSCL string (or an array literal) before execution.
+# Used when no measure-object list is configured: all features and comparison points
+MACRO END_ON_ERROR ( "On" )
+DECLARE pwt_feats
+DECLARE pwt_cpts
+TREEVIEW FEATURE NAME ALL GET ( pwt_feats, "On", "On" )
+TREEVIEW COMPARISON_POINT NAME ALL GET ( pwt_cpts )

@@ -181,6 +181,7 @@ STEP_MACROS = {
     "create_piece": "02_new_piece.pwmacro",
     "import_scan": "03_import_scan.pwmacro",
     "measure": "04_measure.pwmacro",
+    "list_measure_objects": "04b_list_measure_objects.pwmacro",
     "save_piece": "05_save.pwmacro",
     "list_controls": "05b_list_controls.pwmacro",
     "read_control": "05c_read_control.pwmacro",
@@ -315,7 +316,7 @@ class ComInspector(InspectorAdapter):
         p = self._project(job)
         serial_line = ""
         if job.serial and self.cfg.serial_property:
-            serial_line = (f"PIECE PROPERTIES CUSTOMIZABLE ( {{ {msl_str(job.piece_name)} }}, "
+            serial_line = (f"PIECE PROPERTIES CUSTOMIZABLE ( {msl_str(job.piece_name)}, "
                            f"{{ {msl_str(self.cfg.serial_property)} }}, {{ {msl_str(job.serial)} }} )")
         self._run("create_piece", job, {"PIECE_NAME": msl_str(job.piece_name),
                                         "PIECE_TEMPLATE": msl_str(p.piece_template),
@@ -327,11 +328,22 @@ class ComInspector(InspectorAdapter):
         if fmt not in POLYGONAL_FORMATS:
             raise StepError(f"รูปแบบ '{fmt}' ไม่อยู่ในรายการที่ FILE IMPORT_DATA POLYGONAL_MODEL รองรับ")
         data_arg = f", {msl_str(p.data_object)}" if p.data_object else ""
-        self._run("import_scan", job, {"SCAN_FILE": msl_str(os.path.abspath(scan_path)),
+        self._run("import_scan", job, {"SCAN_FILE": msl_str(os.path.abspath(scan_path)),  # single string, as recorded
                                        "IMPORT_FORMAT": msl_str(fmt), "DATA_OBJECT_ARG": data_arg})
 
     def measure(self, job):
-        self._run("measure", job)
+        p = self._project(job)
+        objects = [o for o in p.measure_objects if o.strip()]
+        if not objects:
+            cc = self._run("list_measure_objects", job)
+            objects = cc.var_strs("pwt_feats") + cc.var_strs("pwt_cpts")
+        if not objects:
+            raise StepError("ไม่พบ Feature หรือ Comparison Point ที่จะวัดใน Project")
+        align = ""
+        if p.alignment_group and p.alignment_name:
+            align = f'ALIGN DATA_ALIGNMENT ACTIVE ( {msl_str(p.alignment_group)}, {msl_str(p.alignment_name)}, "Off" )'
+        self._run("measure", job, {"ALIGN_LINE": align,
+                                   "OBJECTS": "{ " + ", ".join(msl_str(o) for o in objects) + " }"})
 
     def save_piece(self, job):
         p = self._project(job)

@@ -1,8 +1,9 @@
 # Commands verified in: PolyWorks|Inspector Command Reference (msl/iminspect_CmdDesc.htm)
 # Lines starting with # are removed by the program before sending to Inspector.
 # {{NAME}} is replaced by a quoted MSCL string (or an array literal) before execution.
-# PIECE NEW ( piece name, piece template name ): adds a new piece and opens it
+# From the Command History of Inspector 2026 IR6 (IMPart, 8 Dec 2026):
+#   PIECE NEW ( "piece 1", "template 1" )
+#   PIECE PROPERTIES CUSTOMIZABLE ( "piece 1", { "Serial number", ... }, { "", ... } )
 MACRO END_ON_ERROR ( "On" )
 PIECE NEW ( {{PIECE_NAME}}, {{PIECE_TEMPLATE}} )
-# PIECE PROPERTIES CUSTOMIZABLE ( piece names, property names, property values ) - only when a serial property is configured
 {{SERIAL_LINE}}

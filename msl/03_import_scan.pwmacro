@@ -1,7 +1,8 @@
 # Commands verified in: PolyWorks|Inspector Command Reference (msl/iminspect_CmdDesc.htm)
 # Lines starting with # are removed by the program before sending to Inspector.
 # {{NAME}} is replaced by a quoted MSCL string (or an array literal) before execution.
-# FILE IMPORT_DATA POLYGONAL_MODEL ( file names, format, existing data object name )
-# formats listed in the reference: cnrc, jt, plmxml, nas, obj, ply, pol, pqk, stl, stla, stlb, wrl
+# From the Command History (IMPart): replaces the template's data object with the new scan
+#   FILE IMPORT_DATA POLYGONAL_MODEL ( "C:\...\IMPart.stl", "stl", "IMPart.stl" )
+# formats in the reference: cnrc, jt, plmxml, nas, obj, ply, pol, pqk, stl, stla, stlb, wrl
 MACRO END_ON_ERROR ( "On" )
-FILE IMPORT_DATA POLYGONAL_MODEL ( { {{SCAN_FILE}} }, {{IMPORT_FORMAT}}{{DATA_OBJECT_ARG}} )
+FILE IMPORT_DATA POLYGONAL_MODEL ( {{SCAN_FILE}}, {{IMPORT_FORMAT}}{{DATA_OBJECT_ARG}} )

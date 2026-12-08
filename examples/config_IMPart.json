@@ -1,0 +1,36 @@
+{
+  "watch_dir": "D:\\PWT\\Watch",
+  "success_dir": "D:\\PWT\\Success",
+  "issues_dir": "D:\\PWT\\Issues",
+  "pdf_dir": "D:\\PWT\\PDF Reports",
+  "mode": "inspector",
+  "max_parallel_jobs": 1,
+  "stable_seconds": 3.0,
+  "done_marker_ext": "",
+  "poll_interval_s": 1.0,
+  "spc_n": 10,
+  "projects": [
+    {
+      "model_name": "IMPart",
+      "project_ref": "C:\\Users\\Bosspw01\\InnovMetric\\PolyWorks\\Auto Inspection.pwk",
+      "project_name": "IMPart",
+      "piece_template": "template 1",
+      "extensions": [".stl"],
+      "enabled": true,
+      "import_format": "stl",
+      "data_object": "IMPart.stl",
+      "report_name": "report 1",
+      "control_view": "control view 1",
+      "alignment_group": "alignment group 1",
+      "alignment_name": "best-fit to ref 1",
+      "measure_objects": ["circle 1", "slot 1", "slot 2", "surf pt 1", "surf pt 2", "surf pt 3", "surf pt 4"]
+    }
+  ],
+  "inspector": {
+    "workspace_manager_class": "InnovMetric.PolyWorks.WorkspaceManager.26",
+    "macro_dir": "",
+    "serial_property": "Serial number",
+    "start_module_if_needed": false,
+    "polyworks_version": "PolyWorks 2026 IR6 (build 3498)"
+  }
+}

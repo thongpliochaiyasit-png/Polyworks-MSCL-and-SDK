@@ -36,6 +36,11 @@ class ProjectConfig:
     report_name: str = ""
     # control view that lists the controls tracked for SPC / pass-fail
     control_view: str = "SPC"
+    # step 04 (from Command History): ALIGN DATA_ALIGNMENT ACTIVE ( group, alignment, "Off" ) - empty = skip
+    alignment_group: str = ""
+    alignment_name: str = ""
+    # MEASURE EXTRACT MEASURED ( objects ) - empty = all features + comparison points
+    measure_objects: list[str] = field(default_factory=list)
 
     def __post_init__(self):
         self.model_name = self.model_name.strip()

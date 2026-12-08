@@ -485,12 +485,14 @@ class MainWindow(QMainWindow):
 
         pg = QGroupBox("Project  (ชื่อ Model ตรงกับชื่อ Project เป็นค่าเริ่มต้น ถ้าต่างกันให้แก้ช่อง Project)")
         pl = QVBoxLayout(pg)
-        self.tbl_proj = QTableWidget(0, 10)
+        self.tbl_proj = QTableWidget(0, 13)
         self.tbl_proj.setHorizontalHeaderLabels(["ใช้งาน", "ชื่อ Model (ในชื่อไฟล์)", "ชื่อ Project",
                                                  "Workspace (.pwk) ว่าง = ปัจจุบัน",
                                                  "Piece Template", "นามสกุลที่ Template รองรับ",
                                                  "Formatted Report (PDF)", "Control View (SPC)",
-                                                 "รูปแบบนำเข้า (ว่าง = ตามนามสกุล)", "Data Object ที่จะแทนที่ (ถ้ามี)"])
+                                                 "รูปแบบนำเข้า (ว่าง = ตามนามสกุล)", "Data Object ที่จะแทนที่ (ถ้ามี)",
+                                                 "Alignment Group", "Alignment ที่ใช้",
+                                                 "Object ที่วัด (คั่นด้วย , ว่าง = ทั้งหมด)"])
         self.tbl_proj.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
         self.tbl_proj.horizontalHeader().setDefaultSectionSize(150)
         self.tbl_proj.verticalHeader().setVisible(False)
@@ -559,6 +561,9 @@ class MainWindow(QMainWindow):
         t.setItem(r, 7, QTableWidgetItem(pc.control_view))
         t.setItem(r, 8, QTableWidgetItem(pc.import_format))
         t.setItem(r, 9, QTableWidgetItem(pc.data_object))
+        t.setItem(r, 10, QTableWidgetItem(pc.alignment_group))
+        t.setItem(r, 11, QTableWidgetItem(pc.alignment_name))
+        t.setItem(r, 12, QTableWidgetItem(", ".join(pc.measure_objects)))
         t.blockSignals(False)
 
     def _proj_item_changed(self, item):
@@ -613,7 +618,9 @@ class MainWindow(QMainWindow):
                 project_ref=t.item(r, 3).text().strip(), piece_template=t.item(r, 4).text().strip(),
                 extensions=exts, enabled=t.item(r, 0).checkState() == Qt.Checked,
                 report_name=self._cell(t, r, 6), control_view=self._cell(t, r, 7) or "SPC",
-                import_format=self._cell(t, r, 8), data_object=self._cell(t, r, 9)))
+                import_format=self._cell(t, r, 8), data_object=self._cell(t, r, 9),
+                alignment_group=self._cell(t, r, 10), alignment_name=self._cell(t, r, 11),
+                measure_objects=[o.strip() for o in self._cell(t, r, 12).split(",") if o.strip()]))
         cfg.projects = projects
         return cfg
 

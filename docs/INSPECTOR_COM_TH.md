@@ -31,8 +31,8 @@ IID และลำดับเมธอดของแต่ละ interface �
 |---|---|---|
 | เปิด Project | COM + `01_prepare` | `ModuleGet`/`ModuleStart`, `MACRO END_ON_ERROR ( "On" )`, `PIECE NEW OPTIONS LAUNCH_PLAY_INSPECTION ( "No" )` |
 | New Piece | `02_new_piece` | `PIECE NEW ( ชื่อ Piece, Piece Template )`, และ `PIECE PROPERTIES CUSTOMIZABLE ( {Piece}, {Property}, {Serial} )` เมื่อตั้งชื่อ Property ไว้ |
-| นำเข้าสแกน | `03_import_scan` | `FILE IMPORT_DATA POLYGONAL_MODEL ( {ไฟล์}, "stl" [, Data Object เดิม] )` รูปแบบที่รองรับ: cnrc, jt, plmxml, nas, obj, ply, pol, pqk, stl, stla, stlb, wrl |
-| วัด | `04_measure` | `PIECE PLAY_INSPECTION OPTIONS DISABLE_INTERFACE ( "On" )`, `PIECE PLAY_INSPECTION` |
+| นำเข้าสแกน | `03_import_scan` | `FILE IMPORT_DATA POLYGONAL_MODEL ( "ไฟล์", "stl", "Data Object เดิม" )` ตาม Command History จริง: ใส่ชื่อ Data Object (เช่น `IMPart.stl`) เพื่อแทนที่ข้อมูลสแกนเดิมของ Piece รูปแบบที่รองรับ: cnrc, jt, plmxml, nas, obj, ply, pol, pqk, stl, stla, stlb, wrl |
+| วัด | `04_measure` | `PIECE PLAY_EXTRACTION AUTOMATIC ( "Off" )`, `ALIGN DATA_ALIGNMENT ACTIVE ( กลุ่ม, Alignment, "Off" )`, `MEASURE EXTRACT MEASURED ( { Feature/Point … } )`, `PIECE PLAY_EXTRACTION AUTOMATIC ( "On" )` (ไม่ใช้ `PIECE PLAY_INSPECTION` เพราะเปิดหน้าต่างเลือกไฟล์ `DATA REPLACE FROM_FILE BROWSE`) ถ้าไม่ตั้ง Measure objects จะใช้ทุก Feature และ Comparison Point จาก `04b` |
 | บันทึก | `05_save` | `FILE SAVE_PROJECT` |
 | อ่านผลวัด | `05b`, `05c` | `MEASURE CONTROL_VIEW CONTROL NAME ALL GET`, `MEASURE CONTROL MEASURED GET`, `… NOMINAL GET`, `… TOLERANCE_ZONE LIMITS GET`, `… TEST TOLERANCE_ZONE_RESULT GET` |
 | PDF | `06_export_pdf` | `FILE EXPORT_FORMATTED_REPORT PDF ( ไฟล์, "Off", ชื่อ Formatted Report )` |
@@ -47,7 +47,7 @@ IID และลำดับเมธอดของแต่ละ interface �
 2. **บรรทัด VERSION (ยืนยันแล้ว):** macro ที่ Inspector 2026 IR6 (build 3498) บันทึกเองขึ้นต้นด้วย `version "7.0"` (ตัวพิมพ์เล็ก) แล้วตามด้วยคอมเมนต์ `#` เสมอ ทุกสคริปต์ที่โปรแกรมส่งจึงขึ้นต้นแบบนี้ สาเหตุที่ probe รอบแรกคอมไพล์ไม่ผ่านคือไม่มีบรรทัดนี้
 3. **ไวยากรณ์ของ MSCL:** ใช้รูปแบบที่ปรากฏในเอกสาร ได้แก่ สตริงในเครื่องหมายคำพูด, array แบบ `{ "a", "b" }`, ตัวแปร out ใช้ชื่อตัวแปร และคอมเมนต์ `#` ถูกตัดออกก่อนส่ง เอกสารไม่ได้บอกวิธี escape เครื่องหมาย `"` จึงปฏิเสธค่าที่มี `"`
 4. **TOLERANCE_ZONE LIMITS เป็นค่าเทียบ Nominal หรือค่าจริง:** กราฟ SPC คิดเป็นค่าเทียบ Nominal ส่วนผล OK/NG ไม่ได้รับผลกระทบเพราะใช้ผลจาก Inspector
-5. **`PIECE PLAY_INSPECTION` รันจบโดยไม่ต้องให้ผู้ใช้กดตอบใน Sequence หรือไม่** ถ้ามีขั้นที่ต้องโต้ตอบ งานจะค้างรอ
+5. **ลำดับ import → align → extract ผ่าน COM ทั้งงาน** ยังไม่ได้รันจริงครบทุกขั้น (คำสั่งแต่ละบรรทัดมาจาก Command History ของผู้ใช้) ตัวอย่างตั้งค่าสำหรับ IMPart อยู่ที่ `examples/config_IMPart.json`
 6. **`PIECE NEW` ต้องใช้ Piece Template ชื่อตรงกับที่อยู่ใน Project**
 7. **การ Stop:** COM API ไม่มีเมธอดสำหรับยกเลิกสคริปต์ที่กำลังรัน จึงหยุดได้ระหว่างสคริปต์ คือหลังจบแต่ละขั้น (`MACRO PROGRESS CANCEL_REQUESTED GET` ใช้ได้เฉพาะในตัวสคริปต์เอง)
 8. **ความคืบหน้า:** COM API ไม่ส่งความคืบหน้าระหว่างที่สคริปต์รัน จึงยังใช้ความคืบหน้าตามขั้นตอน

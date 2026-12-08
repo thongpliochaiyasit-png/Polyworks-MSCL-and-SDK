@@ -52,7 +52,9 @@ class FakeCC:
 
 def make(fail_on=None, serial_property="Serial Number"):
     cfg = AppConfig(projects=[ProjectConfig("PumpCover", project_ref=r"D:\PW\Plant.pwk", piece_template="PT Scan",
-                                            extensions=[".stl"], report_name="Report OK-NG", control_view="SPC")],
+                                            extensions=[".stl"], report_name="Report OK-NG", control_view="SPC",
+                                            data_object="IMPart.stl", alignment_group="alignment group 1",
+                                            alignment_name="best-fit to ref 1", measure_objects=["circle 1", "surf pt 1"])],
                     inspector=InspectorConfig(workspace_manager_class="X", serial_property=serial_property))
     fake = FakeCC(fail_on)
     opened = []
@@ -76,9 +78,11 @@ def test_full_job_sequence(tmp_path):
     assert opened == ["PumpCover"]
     sent = "\n".join(fake.scripts)
     assert 'PIECE NEW ( "PumpCover_20261208_182115", "PT Scan" )' in sent
-    assert 'PIECE PROPERTIES CUSTOMIZABLE ( { "PumpCover_20261208_182115" }, { "Serial Number" }, { "SN-001" } )' in sent
-    assert re.search(r'FILE IMPORT_DATA POLYGONAL_MODEL \( \{ ".*PumpCover \(1\)\.stl" \}, "stl" \)', sent)
-    assert "PIECE PLAY_INSPECTION" in sent and "FILE SAVE_PROJECT" in sent
+    assert 'PIECE PROPERTIES CUSTOMIZABLE ( "PumpCover_20261208_182115", { "Serial Number" }, { "SN-001" } )' in sent
+    assert re.search(r'FILE IMPORT_DATA POLYGONAL_MODEL \( ".*PumpCover \(1\)\.stl", "stl", "IMPart.stl" \)', sent)
+    assert 'ALIGN DATA_ALIGNMENT ACTIVE ( "alignment group 1", "best-fit to ref 1", "Off" )' in sent
+    assert 'MEASURE EXTRACT MEASURED ( { "circle 1", "surf pt 1" } )' in sent
+    assert "PIECE PLAY_INSPECTION\r\n" not in sent and "FILE SAVE_PROJECT" in sent
     assert 'MEASURE CONTROL_VIEW CONTROL NAME ALL GET ( "SPC", pwt_ctrls, pwt_objs )' in sent
     assert f'FILE EXPORT_FORMATTED_REPORT PDF ( "{pdf}", "Off", "Report OK-NG" )' in sent
     assert "{{" not in sent and "# Commands verified" not in sent   # template comments + placeholders stripped
@@ -95,7 +99,7 @@ def test_no_serial_property_skips_serial_line():
 
 
 def test_inspector_error_becomes_step_error():
-    a, fake, _ = make(fail_on="PIECE PLAY_INSPECTION")
+    a, fake, _ = make(fail_on="MEASURE EXTRACT MEASURED")
     j = job()
     a.open_project(j)
     with pytest.raises(StepError, match="fake failure"):
@@ -189,3 +193,21 @@ def test_unavailable_value_is_skipped_not_fatal():
     meas = a.save_piece(j)
     assert [m.control for m in meas] == ["Circle 1 / Diameter"]
     assert "not measured" in a.last_missing[0]
+
+
+def test_measure_objects_default_to_all_features_and_points():
+    class ObjCC(FakeCC):
+        def ScriptExecuteFromBuffer(self, script, args):
+            rc = super().ScriptExecuteFromBuffer(script, args)
+            if "TREEVIEW COMPARISON_POINT NAME ALL GET" in script:
+                self.vars["pwt_feats"], self.vars["pwt_cpts"] = ["circle 1", "slot 1"], ["surf pt 1"]
+            return rc
+    cfg = AppConfig(projects=[ProjectConfig("PumpCover", piece_template="PT", report_name="r")])
+    fake = ObjCC()
+    a = ComInspector(cfg, session_factory=lambda job: CommandCenter(fake))
+    j = job()
+    a.open_project(j)
+    a.measure(j)
+    sent = "\n".join(fake.scripts)
+    assert 'MEASURE EXTRACT MEASURED ( { "circle 1", "slot 1", "surf pt 1" } )' in sent
+    assert "ALIGN DATA_ALIGNMENT" not in sent
