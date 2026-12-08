@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from pwt_scan.core import polyworks_com as pc  # noqa: E402
 
-PROBE_VERSION = "2026-12-08c (VERSION header + file test)"
+PROBE_VERSION = "2026-12-08d (no file test by default)"
 KEYWORDS = ("polyworks", "iminspect", "workspacemanager", "imworkspace", "innovmetric")
 
 
@@ -61,6 +61,8 @@ def main():
     ap.add_argument("--class", dest="cls", default="")
     ap.add_argument("--project", default="")
     ap.add_argument("--pwk", default="")
+    ap.add_argument("--file-test", action="store_true",
+                    help="also try ScriptExecuteFromFile (Inspector shows a modal 'Compilation Failed' box on error)")
     a = ap.parse_args()
     print(f"inspector_probe เวอร์ชัน {PROBE_VERSION}  ไฟล์: {Path(__file__).resolve()}")
     out = {"probe_version": PROBE_VERSION, "probe_path": str(Path(__file__).resolve()),
@@ -87,8 +89,8 @@ def main():
                 # same tiny script run from a file (ScriptExecuteFromFile), with and without VERSION
                 import tempfile
                 file_tries = []
-                for body in ['DECLARE pwt_probe 42', 'VERSION "7.0"\r\nDECLARE pwt_probe 42',
-                             'MACRO ECHO ( "pwt probe" )']:
+                for body in ([] if not a.file_test else ['DECLARE pwt_probe 42', 'VERSION "7.0"\r\nDECLARE pwt_probe 42',
+                             'MACRO ECHO ( "pwt probe" )']):
                     fd, fpath = tempfile.mkstemp(suffix=".pwmacro")
                     with open(fd, "w", encoding="utf-8", newline="") as f:
                         f.write(body + "\r\n")
