@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from pwt_scan.core import polyworks_com as pc  # noqa: E402
 
+PROBE_VERSION = "2026-12-08c (VERSION header + file test)"
 KEYWORDS = ("polyworks", "iminspect", "workspacemanager", "imworkspace", "innovmetric")
 
 
@@ -61,7 +62,9 @@ def main():
     ap.add_argument("--project", default="")
     ap.add_argument("--pwk", default="")
     a = ap.parse_args()
-    out = {"python": sys.version, "com_available": pc.AVAILABLE, "com_error": pc._IMPORT_ERROR}
+    print(f"inspector_probe เวอร์ชัน {PROBE_VERSION}  ไฟล์: {Path(__file__).resolve()}")
+    out = {"probe_version": PROBE_VERSION, "probe_path": str(Path(__file__).resolve()),
+           "python": sys.version, "com_available": pc.AVAILABLE, "com_error": pc._IMPORT_ERROR}
     if sys.platform == "win32":
         out["registry"] = registry_classes()
         print("COM classes ที่เกี่ยวกับ PolyWorks ใน registry:")
@@ -81,6 +84,22 @@ def main():
                 except Exception as e:
                     print("ไม่มีรูปแบบใดคอมไพล์ผ่าน:", e)
                 out["dialect_tries"] = cc.dialect_log
+                # same tiny script run from a file (ScriptExecuteFromFile), with and without VERSION
+                import tempfile
+                file_tries = []
+                for body in ['DECLARE pwt_probe 42', 'VERSION "7.0"\r\nDECLARE pwt_probe 42',
+                             'MACRO ECHO ( "pwt probe" )']:
+                    fd, fpath = tempfile.mkstemp(suffix=".pwmacro")
+                    with open(fd, "w", encoding="utf-8", newline="") as f:
+                        f.write(body + "\r\n")
+                    try:
+                        rc = cc.cc.ScriptExecuteFromFile(fpath, "")
+                        file_tries.append({"body": body, "ok": bool(cc.cc.ReturnValueIsSuccess(rc)),
+                                           "message": str(cc.cc.ReturnValueGetAsString(rc))})
+                    except Exception as e:
+                        file_tries.append({"body": body, "ok": False, "error": str(e)})
+                out["file_tries"] = file_tries
+                print("ScriptExecuteFromFile:", file_tries)
                 try:
                     rc = cc.cc.CommandExecute('MACRO ECHO ( "pwt probe command" )')
                     out["command_execute_echo"] = {"ok": bool(cc.cc.ReturnValueIsSuccess(rc)),
