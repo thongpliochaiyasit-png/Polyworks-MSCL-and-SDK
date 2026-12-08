@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from pwt_scan.core import polyworks_com as pc  # noqa: E402
 
-PROBE_VERSION = "2026-12-08d (no file test by default)"
+PROBE_VERSION = "2026-12-08e (version \"7.0\" header)"
 KEYWORDS = ("polyworks", "iminspect", "workspacemanager", "imworkspace", "innovmetric")
 
 
@@ -80,6 +80,7 @@ def main():
             if a.project:
                 cc = pc.inspector_command_center(wm, a.pwk, a.project, start_if_needed=False)
                 checks = {}
+                cc.version = None          # diagnostics: try header variants, "7.0" first
                 try:
                     found = cc.detect_dialect()
                     print("รูปแบบสคริปต์ที่คอมไพล์ผ่าน:", found)
@@ -89,7 +90,7 @@ def main():
                 # same tiny script run from a file (ScriptExecuteFromFile), with and without VERSION
                 import tempfile
                 file_tries = []
-                for body in ([] if not a.file_test else ['DECLARE pwt_probe 42', 'VERSION "7.0"\r\nDECLARE pwt_probe 42',
+                for body in ([] if not a.file_test else ['DECLARE pwt_probe 42', 'version "7.0"\r\nDECLARE pwt_probe 42',
                              'MACRO ECHO ( "pwt probe" )']):
                     fd, fpath = tempfile.mkstemp(suffix=".pwmacro")
                     with open(fd, "w", encoding="utf-8", newline="") as f:

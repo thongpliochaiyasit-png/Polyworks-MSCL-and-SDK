@@ -80,7 +80,7 @@ def test_full_job_sequence(tmp_path):
     assert "PIECE PLAY_INSPECTION" in sent and "FILE SAVE_PROJECT" in sent
     assert 'MEASURE CONTROL_VIEW CONTROL NAME ALL GET ( "SPC", pwt_ctrls, pwt_objs )' in sent
     assert f'FILE EXPORT_FORMATTED_REPORT PDF ( "{pdf}", "Off", "Report OK-NG" )' in sent
-    assert "#" not in sent and "{{" not in sent           # comments and placeholders stripped
+    assert "{{" not in sent and "# Commands verified" not in sent   # template comments + placeholders stripped
     assert [(m.control, m.status) for m in meas] == [("Circle 1 / Diameter", "NG"), ("Plane Top / Flatness", "OK")]
     assert meas[0].value == 20.08 and meas[0].tol_high == 0.05
     assert pdf.exists()
@@ -120,7 +120,7 @@ def test_shipped_macros_exist():
 class VersionedCC(FakeCC):
     """Compiles only scripts whose first line is VERSION "8.0" with CRLF line endings."""
     def ScriptExecuteFromBuffer(self, script, args):
-        if not script.startswith('VERSION "8.0"\r\n'):
+        if not script.startswith('version "8.0"\r\n'):
             self.scripts.append(script)
             return FAIL
         return super().ScriptExecuteFromBuffer(script, args)
@@ -128,10 +128,18 @@ class VersionedCC(FakeCC):
 
 def test_version_header_is_detected_and_used():
     fake = VersionedCC()
-    cc = CommandCenter(fake)
+    cc = CommandCenter(fake, version=None)
     cc.run_script("PIECE PLAY_INSPECTION\n")
     assert cc.version == "8.0" and cc.newline == "\r\n"
-    assert fake.scripts[-1] == 'VERSION "8.0"\r\nPIECE PLAY_INSPECTION\r\n'
+    assert fake.scripts[-1].startswith('version "8.0"\r\n#=')
+    assert fake.scripts[-1].endswith("PIECE PLAY_INSPECTION\r\n")
+
+
+def test_default_header_is_version_7():
+    fake = FakeCC()
+    CommandCenter(fake).run_script("PIECE PLAY_INSPECTION\n")
+    assert fake.scripts[0].splitlines()[0] == 'version "7.0"'
+    assert len(fake.scripts) == 1          # no detection round-trips
 
 
 def test_no_dialect_compiles_reports_error():
@@ -139,4 +147,4 @@ def test_no_dialect_compiles_reports_error():
         def ScriptExecuteFromBuffer(self, script, args):
             return FAIL
     with pytest.raises(Exception, match="คอมไพล์ผ่าน"):
-        CommandCenter(Never()).run_script("PIECE PLAY_INSPECTION\n")
+        CommandCenter(Never(), version=None).run_script("PIECE PLAY_INSPECTION\n")

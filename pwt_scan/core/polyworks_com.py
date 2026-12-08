@@ -113,8 +113,16 @@ class ComError(Exception):
 
 
 # Command Reference: 'VERSION "Version_String"' - "Must be the first line in the script".
-# The reference gives no value, so the first one that compiles on the installed Inspector is used.
-VERSION_CANDIDATES = ["", "7.0", "8.0", "9.0", "10.0", "6.0", "5.0", "4.0", "26.0", "2026"]
+# Confirmed by the user from a macro saved by PolyWorks|Inspector 2026 IR6 (build 3498):
+# every macro starts with  version "7.0"  (lowercase keyword).
+MSCL_VERSION = "7.0"
+HEADER = [
+    "#==========================================",
+    "# ---- PWT Scan Processing (generated)",
+    "# ---- Module  :    PolyWorks|Inspector",
+    "#------------------------------------------",
+]
+VERSION_CANDIDATES = ["7.0", "", "8.0", "9.0", "10.0", "6.0", "5.0", "4.0", "26.0", "2026"]
 NEWLINES = ["\r\n", "\n"]
 TEST_BODIES = ["DECLARE pwt_probe 42", 'MACRO ECHO ( "pwt probe" )']
 
@@ -122,16 +130,16 @@ TEST_BODIES = ["DECLARE pwt_probe 42", 'MACRO ECHO ( "pwt probe" )']
 class CommandCenter:
     """Thin wrapper; `cc` is IIMCommandCenter (or a test double with the same methods)."""
 
-    def __init__(self, cc, version: str | None = None, newline: str = "\r\n"):
+    def __init__(self, cc, version: str | None = MSCL_VERSION, newline: str = "\r\n"):
         self.cc = cc
         self.version = version          # None = not detected yet
         self.newline = newline
         self.dialect_log: list[dict] = []
 
     def _compose(self, script: str, version: str, newline: str) -> str:
-        lines = [ln for ln in script.splitlines() if ln.strip() and not ln.lstrip().upper().startswith("VERSION ")]
+        lines = [ln for ln in script.splitlines() if ln.strip() and not ln.lstrip().lower().startswith("version ")]
         if version:
-            lines.insert(0, f'VERSION "{version}"')
+            lines = [f'version "{version}"'] + HEADER + lines
         return newline.join(lines) + newline
 
     def detect_dialect(self) -> dict:
