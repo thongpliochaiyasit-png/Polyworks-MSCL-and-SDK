@@ -4,3 +4,4 @@ __pycache__/
 build/
 dist/
 *.spec
+tools/inspector_probe_result.json

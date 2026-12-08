@@ -1,0 +1,117 @@
+"""ComInspector with a fake IIMCommandCenter (no PolyWorks). Checks the MSCL that would be sent
+and the COM call sequence. This is NOT a test against a real Inspector."""
+import re
+from pathlib import Path
+
+import pytest
+
+from pwt_scan.core.config import AppConfig, InspectorConfig, ProjectConfig
+from pwt_scan.core.history import Job
+from pwt_scan.core.inspector import ComInspector, StepError, msl_str
+from pwt_scan.core.polyworks_com import CommandCenter
+
+OK, FAIL = 0, 7
+
+
+class FakeCC:
+    """Mimics IIMCommandCenter as exposed by comtypes (out params returned as tuples)."""
+    def __init__(self, fail_on=None):
+        self.scripts, self.vars, self.fail_on = [], {}, fail_on
+
+    def ScriptExecuteFromBuffer(self, script, args):
+        self.scripts.append(script)
+        if self.fail_on and self.fail_on in script:
+            return FAIL
+        if "MEASURE CONTROL_VIEW CONTROL NAME ALL GET" in script:
+            self.vars["pwt_ctrls"] = ["Diameter", "Flatness"]
+            self.vars["pwt_objs"] = ["Circle 1", "Plane Top"]
+        m = re.search(r'MEASURE CONTROL MEASURED GET \( "([^"]+)"', script)
+        if m:
+            dia = m.group(1) == "Diameter"
+            self.vars.update(pwt_meas=["20.08" if dia else "0.02"], pwt_nom=["20" if dia else "0"],
+                             pwt_utl=["0.05"], pwt_uwl=["0.04"], pwt_lwl=["-0.04"], pwt_ltl=["-0.05"],
+                             pwt_test=["Beyond upper tolerance limit" if dia else "Within positive safe zone"])
+        m = re.search(r'FILE EXPORT_FORMATTED_REPORT PDF \( "([^"]+)"', script)
+        if m:
+            Path(m.group(1)).write_bytes(b"%PDF fake")
+        return OK
+
+    def ReturnValueIsSuccess(self, rc):
+        return 1 if rc == OK else 0
+
+    def ReturnValueGetAsString(self, rc):
+        return "Error: fake failure"
+
+    def ScriptVariableGetNbValues(self, name):
+        return len(self.vars[name]) if name in self.vars else -1
+
+    def ScriptVariableGetValueAsString(self, name, index):
+        return self.vars[name][index - 1], OK
+
+
+def make(fail_on=None, serial_property="Serial Number"):
+    cfg = AppConfig(projects=[ProjectConfig("PumpCover", project_ref=r"D:\PW\Plant.pwk", piece_template="PT Scan",
+                                            extensions=[".stl"], report_name="Report OK-NG", control_view="SPC")],
+                    inspector=InspectorConfig(workspace_manager_class="X", serial_property=serial_property))
+    fake = FakeCC(fail_on)
+    opened = []
+    a = ComInspector(cfg, session_factory=lambda job: (opened.append(job.project_name), CommandCenter(fake))[1])
+    return a, fake, opened
+
+
+def job():
+    return Job(1, r"C:\scan\PumpCover (1).stl", "PumpCover (1).stl", model="PumpCover", project_name="PumpCover",
+               project_ref=r"D:\PW\Plant.pwk", piece_template="PT Scan", piece_name="PumpCover_20261208_182115",
+               serial="SN-001")
+
+
+def test_full_job_sequence(tmp_path):
+    a, fake, opened = make()
+    j = job()
+    a.open_project(j); a.create_piece(j); a.import_scan(j, j.source_path); a.measure(j)
+    meas = a.save_piece(j)
+    pdf = tmp_path / "r.pdf"
+    a.export_pdf(j, str(pdf))
+    assert opened == ["PumpCover"]
+    sent = "\n".join(fake.scripts)
+    assert 'PIECE NEW ( "PumpCover_20261208_182115", "PT Scan" )' in sent
+    assert 'PIECE PROPERTIES CUSTOMIZABLE ( { "PumpCover_20261208_182115" }, { "Serial Number" }, { "SN-001" } )' in sent
+    assert re.search(r'FILE IMPORT_DATA POLYGONAL_MODEL \( \{ ".*PumpCover \(1\)\.stl" \}, "stl" \)', sent)
+    assert "PIECE PLAY_INSPECTION" in sent and "FILE SAVE_PROJECT" in sent
+    assert 'MEASURE CONTROL_VIEW CONTROL NAME ALL GET ( "SPC", pwt_ctrls, pwt_objs )' in sent
+    assert f'FILE EXPORT_FORMATTED_REPORT PDF ( "{pdf}", "Off", "Report OK-NG" )' in sent
+    assert "#" not in sent and "{{" not in sent           # comments and placeholders stripped
+    assert [(m.control, m.status) for m in meas] == [("Circle 1 / Diameter", "NG"), ("Plane Top / Flatness", "OK")]
+    assert meas[0].value == 20.08 and meas[0].tol_high == 0.05
+    assert pdf.exists()
+
+
+def test_no_serial_property_skips_serial_line():
+    a, fake, _ = make(serial_property="")
+    j = job()
+    a.open_project(j); a.create_piece(j)
+    assert "PIECE PROPERTIES" not in "\n".join(fake.scripts)
+
+
+def test_inspector_error_becomes_step_error():
+    a, fake, _ = make(fail_on="PIECE PLAY_INSPECTION")
+    j = job()
+    a.open_project(j)
+    with pytest.raises(StepError, match="fake failure"):
+        a.measure(j)
+
+
+def test_unsupported_format_and_bad_chars():
+    a, _, _ = make()
+    j = job()
+    a.open_project(j)
+    with pytest.raises(StepError, match="POLYGONAL_MODEL"):
+        a.import_scan(j, r"C:\scan\x.stp")
+    with pytest.raises(StepError):
+        msl_str('bad"name')
+
+
+def test_shipped_macros_exist():
+    a, _, _ = make()
+    probs = [p for p in a.check_ready() if "COM" not in p]
+    assert probs == []

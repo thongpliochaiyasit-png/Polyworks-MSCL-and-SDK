@@ -1,13 +1,6 @@
-# 06_export_pdf.pwmacro - ส่งออกรายงาน PDF
-# ไฟล์ต้นแบบ: ยังไม่มีคำสั่ง MSL จริง โปรแกรมจะไม่รันไฟล์นี้จนกว่าจะลบบรรทัด TODO_FROM_COMMAND_HISTORY
-# ให้คัดลอกคำสั่งจาก Command History ของ PolyWorks|Inspector ที่ทำขั้นนี้ด้วยมือ แล้วแทนค่าคงที่ด้วยตัวแปรด้านล่าง
-# (ตรวจรูปแบบคอมเมนต์และ VERSION header กับไฟล์ .pwmacro ที่ Inspector บันทึกจริง)
-#
-# ตัวแปรที่โปรแกรมแทนค่าให้ก่อนรัน: {{PIECE_NAME}}, {{PDF_PATH}}, {{STATUS_FILE}}
-#
-TODO_FROM_COMMAND_HISTORY
-#   - ส่งออกรายงาน PDF ของ Piece {{PIECE_NAME}} ไปที่ {{PDF_PATH}} (โปรแกรมตรวจว่าไฟล์ถูกสร้างจริงหลังจบขั้นนี้)
-#
-# บรรทัดสุดท้ายของ macro ต้องเขียนไฟล์ {{STATUS_FILE}}:
-#   เนื้อหา 'OK' เมื่อสำเร็จ หรือ 'ERROR: <สาเหตุ>' เมื่อล้มเหลว
-#   (ต้องใช้คำสั่งเขียนไฟล์ของ MSL ที่ยืนยันแล้ว)
+# Commands verified in: PolyWorks|Inspector Command Reference (msl/iminspect_CmdDesc.htm)
+# Lines starting with # are removed by the program before sending to Inspector.
+# {{NAME}} is replaced by a quoted MSCL string (or an array literal) before execution.
+# FILE EXPORT_FORMATTED_REPORT PDF ( pdf file, open after export "On"/"Off", object name overrides selection )
+MACRO END_ON_ERROR ( "On" )
+FILE EXPORT_FORMATTED_REPORT PDF ( {{PDF_PATH}}, "Off", {{REPORT_NAME}} )

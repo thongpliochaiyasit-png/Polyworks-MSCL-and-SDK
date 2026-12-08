@@ -1,0 +1,187 @@
+"""PolyWorks SDK COM bindings (Windows only, uses `comtypes`).
+
+Every interface ID, method name and vtable order below is copied from the PolyWorks SDK
+Reference Guide - COM API (PolyWorksSDKReferenceGuideCOM.chm, IDL sources):
+
+  IIMCommandCenter      {214c846e-fbfd-11d6-9394-00b0d0224d3a}   IIMCommandCenter.idl
+  IIMInspect            {10976620-fc02-11d6-9394-00b0d0224d3a}   IIMInspect.idl
+  IIMInspectProject     {2d90e82a-1460-11d7-9397-00b0d0224d3a}   IIMInspectProject.idl
+  IIMWorkspaceManager   {8FE51247-3886-4BD5-B2F2-746AC21A8FD2}   IIMWorkspaceManager.idl
+  IIMWorkspaceManager2  {C2A13346-A194-4A07-BDE4-95FCA4FA1B67}   IIMWorkspaceManager2.idl
+  EPWModuleTypes        E_PW_MODULE_TYPE_IMINSPECT = 2           IMTypes.idl
+
+Path used:  Workspace Manager --ModuleGet/ModuleStart--> Inspector module (IUnknown)
+            --QI--> IIMInspect --ProjectGetCurrent--> IIMInspectProject
+            --CommandCenterCreate--> IIMCommandCenter --ScriptExecuteFromBuffer--> MSCL
+
+NOT in the docs: the CLSID/ProgID of the Workspace Manager COM class (it lives in the SDK's
+IMWorkspaceManager_i.c / the registry). It is a setting; tools/inspector_probe.py helps find it.
+"""
+from __future__ import annotations
+
+import sys
+
+E_PW_MODULE_TYPE_IMINSPECT = 2
+
+AVAILABLE = False
+_IMPORT_ERROR = ""
+if sys.platform == "win32":
+    try:
+        import comtypes
+        import comtypes.client
+        from comtypes import COMMETHOD, GUID, HRESULT, IUnknown
+        from ctypes import POINTER, c_float, c_int, c_long
+        from ctypes.wintypes import LPCWSTR
+        from comtypes.automation import BSTR, _midlSAFEARRAY
+        AVAILABLE = True
+    except Exception as e:      # comtypes missing
+        _IMPORT_ERROR = str(e)
+else:
+    _IMPORT_ERROR = "COM ใช้ได้เฉพาะบน Windows"
+
+
+if AVAILABLE:
+    class IIMCommandCenter(IUnknown):
+        _iid_ = GUID("{214c846e-fbfd-11d6-9394-00b0d0224d3a}")
+        _methods_ = [   # order = IIMCommandCenter.idl
+            COMMETHOD([], HRESULT, "CommandExecute",
+                      (["in"], LPCWSTR, "pCommand_"), (["out", "retval"], POINTER(c_long), "pReturnVal_")),
+            COMMETHOD([], HRESULT, "ReturnValueGetAsString",
+                      (["in"], c_long, "retCode_"), (["out", "retval"], POINTER(BSTR), "pStringCode_")),
+            COMMETHOD([], HRESULT, "ReturnValueIsSuccess",
+                      (["in"], c_long, "retCode_"), (["out", "retval"], POINTER(c_long), "pIsSuccess_")),
+            COMMETHOD([], HRESULT, "ScriptExecuteFromBuffer",
+                      (["in"], LPCWSTR, "pScriptBuf_"), (["in"], LPCWSTR, "arguments_"),
+                      (["out", "retval"], POINTER(c_long), "pReturnVal_")),
+            COMMETHOD([], HRESULT, "ScriptExecuteFromFile",
+                      (["in"], LPCWSTR, "pFileName_"), (["in"], LPCWSTR, "arguments_"),
+                      (["out", "retval"], POINTER(c_long), "pReturnVal_")),
+            COMMETHOD([], HRESULT, "ScriptVariableGetValueAsFloat",
+                      (["in"], LPCWSTR, "pVarName_"), (["in"], c_int, "index_"),
+                      (["out"], POINTER(c_float), "pValue_"), (["out", "retval"], POINTER(c_long), "pReturnVal_")),
+            COMMETHOD([], HRESULT, "ScriptVariableGetValueAsInt",
+                      (["in"], LPCWSTR, "pVarName_"), (["in"], c_int, "index_"),
+                      (["out"], POINTER(c_int), "pValue_"), (["out", "retval"], POINTER(c_long), "pReturnVal_")),
+            COMMETHOD([], HRESULT, "ScriptVariableGetValueAsString",
+                      (["in"], LPCWSTR, "pVarName_"), (["in"], c_int, "index_"),
+                      (["out"], POINTER(BSTR), "pStringValue_"), (["out", "retval"], POINTER(c_long), "pReturnVal_")),
+            COMMETHOD([], HRESULT, "ScriptVariableGetNbValues",
+                      (["in"], LPCWSTR, "pVarName_"), (["out", "retval"], POINTER(c_long), "pNbValue_")),
+        ]
+
+    class IIMInspectProject(IUnknown):
+        _iid_ = GUID("{2d90e82a-1460-11d7-9397-00b0d0224d3a}")
+        _methods_ = [   # only the first method is used; order = IIMInspectProject.idl
+            COMMETHOD([], HRESULT, "CommandCenterCreate",
+                      (["out"], POINTER(POINTER(IIMCommandCenter)), "ppIIMCommandCenter_")),
+        ]
+
+    class IIMInspect(IUnknown):
+        _iid_ = GUID("{10976620-fc02-11d6-9394-00b0d0224d3a}")
+        _methods_ = [
+            COMMETHOD([], HRESULT, "Login", (["in"], LPCWSTR, "pUserName_")),
+            COMMETHOD([], HRESULT, "ProjectGetCurrent",
+                      (["out"], POINTER(POINTER(IIMInspectProject)), "ppIIMInspectProject_")),
+        ]
+
+    class IIMWorkspaceManager(IUnknown):
+        _iid_ = GUID("{8FE51247-3886-4BD5-B2F2-746AC21A8FD2}")
+        _methods_ = [
+            COMMETHOD([], HRESULT, "CommandCenterCreate",
+                      (["out"], POINTER(POINTER(IIMCommandCenter)), "ppIIMCommandCenter_")),
+        ]
+
+    class IIMWorkspaceManager2(IIMWorkspaceManager):
+        _iid_ = GUID("{C2A13346-A194-4A07-BDE4-95FCA4FA1B67}")
+        _methods_ = [
+            COMMETHOD([], HRESULT, "ModuleGet",
+                      (["in"], LPCWSTR, "pPwkPath_"), (["in"], LPCWSTR, "pProjectName_"),
+                      (["out", "retval"], POINTER(POINTER(IUnknown)), "ppIIMModule_")),
+            COMMETHOD([], HRESULT, "ModuleStart",
+                      (["in"], c_int, "pwModuleType_"), (["in"], LPCWSTR, "pPwkPath_"),
+                      (["in"], LPCWSTR, "pProjectName_"),
+                      (["out", "retval"], POINTER(POINTER(IUnknown)), "ppIIMModule_")),
+            COMMETHOD([], HRESULT, "RunningModulesGet",
+                      (["in"], c_int, "pwModuleType_"),
+                      (["out"], POINTER(_midlSAFEARRAY(BSTR)), "ppPwkPaths_"),
+                      (["out"], POINTER(_midlSAFEARRAY(BSTR)), "ppProjectNames_")),
+        ]
+
+
+class ComError(Exception):
+    pass
+
+
+class CommandCenter:
+    """Thin wrapper; `cc` is IIMCommandCenter (or a test double with the same methods)."""
+
+    def __init__(self, cc):
+        self.cc = cc
+
+    def _check(self, rc: int, what: str):
+        if not self.cc.ReturnValueIsSuccess(rc):
+            raise ComError(f"{what}: {self.cc.ReturnValueGetAsString(rc)}")
+
+    def run_script(self, script: str, what: str = "MSCL") -> None:
+        rc = self.cc.ScriptExecuteFromBuffer(script, "")
+        self._check(rc, what)
+
+    def var_count(self, name: str) -> int:
+        return int(self.cc.ScriptVariableGetNbValues(name))
+
+    def var_str(self, name: str, index: int = 1) -> str:
+        value, rc = self.cc.ScriptVariableGetValueAsString(name, index)
+        self._check(rc, f"อ่านตัวแปร {name}[{index}]")
+        return str(value)
+
+    def var_strs(self, name: str) -> list[str]:
+        n = self.var_count(name)
+        if n < 0:
+            raise ComError(f"ไม่พบตัวแปร {name} หลังรันสคริปต์")
+        return [self.var_str(name, i) for i in range(1, n + 1)]
+
+
+def connect_workspace_manager(class_id: str):
+    if not AVAILABLE:
+        raise ComError(f"เชื่อม COM ไม่ได้: {_IMPORT_ERROR} (ติดตั้งด้วย pip install comtypes)")
+    if not class_id:
+        raise ComError("ยังไม่ได้ระบุ COM class ของ Workspace Manager")
+    try:
+        try:
+            obj = comtypes.client.GetActiveObject(class_id, interface=IIMWorkspaceManager2)
+        except OSError:
+            obj = comtypes.client.CreateObject(class_id, interface=IIMWorkspaceManager2)
+    except Exception as e:
+        raise ComError(f"เชื่อม Workspace Manager ({class_id}) ไม่ได้: {e}") from e
+    return obj
+
+
+def inspector_command_center(wm, pwk_path: str, project_name: str, start_if_needed: bool) -> CommandCenter:
+    pwk = pwk_path or None          # None = current workspace (per IIMWorkspaceManager2 docs)
+    module = None
+    try:
+        module = wm.ModuleGet(pwk, project_name)
+    except Exception:
+        module = None
+    if not module:
+        if not start_if_needed:
+            raise ComError(f"Project '{project_name}' ไม่ได้เปิดอยู่ใน Inspector")
+        try:
+            module = wm.ModuleStart(E_PW_MODULE_TYPE_IMINSPECT, pwk, project_name)
+        except Exception as e:
+            raise ComError(f"เปิด Inspector กับ Project '{project_name}' ไม่ได้: {e}") from e
+    if not module:
+        raise ComError(f"ModuleStart ไม่คืน Inspector module ของ '{project_name}'")
+    insp = module.QueryInterface(IIMInspect)
+    project = insp.ProjectGetCurrent()
+    if not project:
+        raise ComError("IIMInspect::ProjectGetCurrent ไม่คืน Project")
+    cc = project.CommandCenterCreate()
+    if not cc:
+        raise ComError("CommandCenterCreate ไม่สำเร็จ")
+    return CommandCenter(cc)
+
+
+def running_inspector_projects(wm) -> list[tuple[str, str]]:
+    paths, names = wm.RunningModulesGet(E_PW_MODULE_TYPE_IMINSPECT)
+    return list(zip(paths or [], names or []))

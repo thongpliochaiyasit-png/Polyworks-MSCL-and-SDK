@@ -22,12 +22,20 @@ def normalize_ext(ext: str) -> str:
 @dataclass
 class ProjectConfig:
     model_name: str                 # name used in scan file names, e.g. "PumpCover"
-    project_ref: str = ""           # Inspector project to open (path to .pwk / workspace project ref)
-    project_name: str = ""          # project name inside Inspector (defaults to model_name)
+    project_ref: str = ""           # workspace file (.pwk) that holds the project; empty = current workspace
+    project_name: str = ""          # project name inside the workspace (defaults to model_name)
     piece_template: str = ""        # Piece Template used for New Piece
     extensions: list[str] = field(default_factory=lambda: [".stl"])
     enabled: bool = True
     note: str = ""
+    # how the scan is imported (FILE IMPORT_DATA POLYGONAL_MODEL format, e.g. "stl"); empty = from extension
+    import_format: str = ""
+    # existing data object in the piece template to replace with the scan; empty = add a new data object
+    data_object: str = ""
+    # formatted report exported to PDF (FILE EXPORT_FORMATTED_REPORT PDF object name)
+    report_name: str = ""
+    # control view that lists the controls tracked for SPC / pass-fail
+    control_view: str = "SPC"
 
     def __post_init__(self):
         self.model_name = self.model_name.strip()
@@ -41,13 +49,13 @@ class ProjectConfig:
 
 @dataclass
 class InspectorConfig:
-    # Command used to run one MSL macro file in Inspector. Placeholders:
-    #   {macro}  absolute path of the rendered macro file
-    # The exact launcher must be confirmed with the installed PolyWorks version (see docs/MSL_NEEDED_TH.md).
-    runner_command: str = ""
+    # COM class of the PolyWorks Workspace Manager (ProgID or "{CLSID}"). The SDK docs give the
+    # interface IDs but not this class ID: find it with tools/inspector_probe.py on the PolyWorks PC.
+    workspace_manager_class: str = ""
     macro_dir: str = ""             # folder with step macros (defaults to ./msl)
-    step_timeout_s: int = 1800
-    polyworks_version: str = ""     # e.g. "PolyWorks 2025 IR3" - recorded with every real result
+    serial_property: str = ""       # customizable piece property that receives the serial (empty = skip)
+    start_module_if_needed: bool = True   # IIMWorkspaceManager2::ModuleStart when the project is not open
+    polyworks_version: str = ""     # e.g. "PolyWorks 2026 IR5" - recorded with every real result
 
 
 @dataclass
@@ -79,8 +87,10 @@ class AppConfig:
     @classmethod
     def from_dict(cls, d: dict) -> "AppConfig":
         d = dict(d)
-        projects = [ProjectConfig(**p) for p in d.pop("projects", [])]
-        insp = InspectorConfig(**d.pop("inspector", {}))
+        projects = [ProjectConfig(**{k: v for k, v in p.items() if k in ProjectConfig.__dataclass_fields__})
+                    for p in d.pop("projects", [])]
+        insp_d = {k: v for k, v in d.pop("inspector", {}).items() if k in InspectorConfig.__dataclass_fields__}
+        insp = InspectorConfig(**insp_d)
         sim = SimulationConfig(**d.pop("simulation", {}))
         known = {k: v for k, v in d.items() if k in cls.__dataclass_fields__}
         return cls(projects=projects, inspector=insp, simulation=sim, **known)
@@ -141,11 +151,11 @@ class AppConfig:
                 problems.append(f"Project '{p.model_name}': ยังไม่ได้ระบุ Piece Template")
             if not p.extensions:
                 problems.append(f"Project '{p.model_name}': ยังไม่ได้ระบุนามสกุลไฟล์")
-            if self.mode == MODE_INSPECTOR and not p.project_ref:
-                problems.append(f"Project '{p.model_name}': ยังไม่ได้ระบุตัวอ้างอิง Project ใน Inspector")
+            if self.mode == MODE_INSPECTOR and not p.report_name:
+                problems.append(f"Project '{p.model_name}': ยังไม่ได้ระบุชื่อ Formatted Report ที่จะส่งออก PDF")
         if self.mode == MODE_INSPECTOR:
-            if not self.inspector.runner_command:
-                problems.append("โหมด Inspector: ยังไม่ได้ตั้งคำสั่งเรียกรัน MSL (ต้องยืนยันกับ PolyWorks ที่ติดตั้ง)")
+            if not self.inspector.workspace_manager_class:
+                problems.append("โหมด Inspector: ยังไม่ได้ระบุ COM class ของ Workspace Manager (หาได้ด้วย tools/inspector_probe.py)")
             if not self.inspector.polyworks_version:
                 problems.append("โหมด Inspector: ระบุเวอร์ชัน PolyWorks/IR เพื่อบันทึกกับผลทดสอบ")
         if self.max_parallel_jobs != 1:

@@ -1,0 +1,7 @@
+# Commands verified in: PolyWorks|Inspector Command Reference (msl/iminspect_CmdDesc.htm)
+# Lines starting with # are removed by the program before sending to Inspector.
+# {{NAME}} is replaced by a quoted MSCL string (or an array literal) before execution.
+# Step 1 - the project is opened through COM (IIMWorkspaceManager2::ModuleGet / ModuleStart).
+# This script only sets options for the following steps.
+MACRO END_ON_ERROR ( "On" )
+PIECE NEW OPTIONS LAUNCH_PLAY_INSPECTION ( "No" )

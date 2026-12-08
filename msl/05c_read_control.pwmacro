@@ -1,0 +1,16 @@
+# Commands verified in: PolyWorks|Inspector Command Reference (msl/iminspect_CmdDesc.htm)
+# Lines starting with # are removed by the program before sending to Inspector.
+# {{NAME}} is replaced by a quoted MSCL string (or an array literal) before execution.
+# MEASURE CONTROL MEASURED / NOMINAL / TOLERANCE_ZONE LIMITS / TEST TOLERANCE_ZONE_RESULT GET
+MACRO END_ON_ERROR ( "On" )
+DECLARE pwt_meas
+DECLARE pwt_nom
+DECLARE pwt_utl
+DECLARE pwt_uwl
+DECLARE pwt_lwl
+DECLARE pwt_ltl
+DECLARE pwt_test
+MEASURE CONTROL MEASURED GET ( {{CONTROL}}, pwt_meas, {{OBJECT}} )
+MEASURE CONTROL NOMINAL GET ( {{CONTROL}}, pwt_nom, {{OBJECT}} )
+MEASURE CONTROL TOLERANCE_ZONE LIMITS GET ( {{CONTROL}}, pwt_utl, pwt_uwl, pwt_lwl, pwt_ltl, {{OBJECT}} )
+MEASURE CONTROL TEST TOLERANCE_ZONE_RESULT GET ( {{CONTROL}}, pwt_test, {{OBJECT}} )

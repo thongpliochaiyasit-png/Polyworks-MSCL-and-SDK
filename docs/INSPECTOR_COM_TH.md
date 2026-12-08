@@ -1,0 +1,49 @@
+# การเชื่อม PolyWorks|Inspector จริง (เวอร์ชัน 0.2.0)
+
+แหล่งอ้างอิงที่ใช้ทั้งหมดคือไฟล์ที่อยู่ใน `msl/` ของ repo นี้ ได้แก่ `PolyWorksSDKReferenceGuideCOM.chm` (มี Release Notes ถึง 2026 IR5) และ `iminspect_CmdDesc.htm` (Command Reference ของ Inspector มี 14,325 คำสั่ง) ทุกคำสั่งที่โปรแกรมส่งไปยัง Inspector มีอยู่ในเอกสารเหล่านี้
+
+## เส้นทาง COM
+
+```
+Workspace Manager (COM class ที่ตั้งในหน้าตั้งค่า)
+  └─ IIMWorkspaceManager2::ModuleGet(workspace.pwk, project)   ถ้า Project ยังไม่เปิด → ModuleStart(E_PW_MODULE_TYPE_IMINSPECT = 2, …)
+       └─ QueryInterface → IIMInspect::ProjectGetCurrent → IIMInspectProject::CommandCenterCreate
+            └─ IIMCommandCenter::ScriptExecuteFromBuffer(สคริปต์ MSCL)  → ReturnValueIsSuccess / ReturnValueGetAsString
+               IIMCommandCenter::ScriptVariableGetNbValues / ScriptVariableGetValueAsString  (อ่านผลวัด)
+```
+
+IID และลำดับเมธอดของแต่ละ interface คัดมาจากไฟล์ IDL ในเอกสาร SDK (ดู `pwt_scan/core/polyworks_com.py`) เอกสาร **ไม่ได้ระบุ CLSID/ProgID ของ Workspace Manager** (อยู่ในไฟล์ `IMWorkspaceManager_i.c` ของ SDK หรือใน registry) จึงต้องกรอกเองในหน้าตั้งค่า โดยหาได้จาก `tools\inspector_probe.py`
+
+## คำสั่ง MSCL ที่ใช้ในแต่ละขั้น
+
+| ขั้น | ไฟล์ | คำสั่ง (ตาม Command Reference) |
+|---|---|---|
+| เปิด Project | COM + `01_prepare` | `ModuleGet`/`ModuleStart`, `MACRO END_ON_ERROR ( "On" )`, `PIECE NEW OPTIONS LAUNCH_PLAY_INSPECTION ( "No" )` |
+| New Piece | `02_new_piece` | `PIECE NEW ( ชื่อ Piece, Piece Template )`, และ `PIECE PROPERTIES CUSTOMIZABLE ( {Piece}, {Property}, {Serial} )` เมื่อตั้งชื่อ Property ไว้ |
+| นำเข้าสแกน | `03_import_scan` | `FILE IMPORT_DATA POLYGONAL_MODEL ( {ไฟล์}, "stl" [, Data Object เดิม] )` รูปแบบที่รองรับ: cnrc, jt, plmxml, nas, obj, ply, pol, pqk, stl, stla, stlb, wrl |
+| วัด | `04_measure` | `PIECE PLAY_INSPECTION OPTIONS DISABLE_INTERFACE ( "On" )`, `PIECE PLAY_INSPECTION` |
+| บันทึก | `05_save` | `FILE SAVE_PROJECT` |
+| อ่านผลวัด | `05b`, `05c` | `MEASURE CONTROL_VIEW CONTROL NAME ALL GET`, `MEASURE CONTROL MEASURED GET`, `… NOMINAL GET`, `… TOLERANCE_ZONE LIMITS GET`, `… TEST TOLERANCE_ZONE_RESULT GET` |
+| PDF | `06_export_pdf` | `FILE EXPORT_FORMATTED_REPORT PDF ( ไฟล์, "Off", ชื่อ Formatted Report )` |
+
+ผล OK/NG ใช้ค่าที่ Inspector ตัดสินเอง ("Beyond upper/lower tolerance limit" = NG) และเก็บเฉพาะ Control ที่อยู่ใน Control View ที่ตั้งไว้ (ค่าเริ่มต้นชื่อ `SPC`) ดังนั้น **ทุก Project ต้องมี Control View ที่รวม Control ที่ต้องการติดตาม** ถ้าต้องการให้ผล OK/NG ของชิ้นงานครอบคลุมทุก Control ก็ต้องใส่ทุก Control ไว้ใน View นี้
+
+## สิ่งที่ยังไม่ได้ยืนยัน (ต้องทดสอบบนเครื่องจริง)
+
+1. **ตัวแปรยังอ่านได้หลังสคริปต์จบหรือไม่:** เอกสารไม่ได้ระบุ scope ของตัวแปรหลัง `ScriptExecuteFromBuffer` ใช้ `inspector_probe.py` ตรวจได้ (ผลอยู่ในหัวข้อ `variable_kept_after_script`)
+2. **ไวยากรณ์ของ MSCL:** ใช้รูปแบบที่ปรากฏในเอกสาร ได้แก่ สตริงในเครื่องหมายคำพูด, array แบบ `{ "a", "b" }`, ตัวแปร out ใช้ชื่อตัวแปร และคอมเมนต์ `#` ถูกตัดออกก่อนส่ง เอกสารไม่ได้บอกวิธี escape เครื่องหมาย `"` จึงปฏิเสธค่าที่มี `"`
+3. **TOLERANCE_ZONE LIMITS เป็นค่าเทียบ Nominal หรือค่าจริง:** กราฟ SPC คิดเป็นค่าเทียบ Nominal ส่วนผล OK/NG ไม่ได้รับผลกระทบเพราะใช้ผลจาก Inspector
+4. **`PIECE PLAY_INSPECTION` รันจบโดยไม่ต้องให้ผู้ใช้กดตอบใน Sequence หรือไม่** ถ้ามีขั้นที่ต้องโต้ตอบ งานจะค้างรอ
+5. **`PIECE NEW` ต้องใช้ Piece Template ชื่อตรงกับที่อยู่ใน Project**
+6. **การ Stop:** COM API ไม่มีเมธอดสำหรับยกเลิกสคริปต์ที่กำลังรัน จึงหยุดได้ระหว่างสคริปต์ คือหลังจบแต่ละขั้น (`MACRO PROGRESS CANCEL_REQUESTED GET` ใช้ได้เฉพาะในตัวสคริปต์เอง)
+7. **ความคืบหน้า:** COM API ไม่ส่งความคืบหน้าระหว่างที่สคริปต์รัน จึงยังใช้ความคืบหน้าตามขั้นตอน
+8. **กู้คืนหลังขัดข้อง:** `PIECE NAME ALL GET` บอกได้ว่ามี Piece อยู่ แต่บอกไม่ได้ว่าบันทึกแล้วหรือไม่ งานที่ค้างระหว่าง New Piece ถึงบันทึก จึงยังให้ผู้ใช้ตรวจเอง
+9. **SPC ใน Inspector:** มีคำสั่งกลุ่ม `MEASURE OBJECT_CONTROL_SPC …` และ `PIECE FILTER QUERY` แต่ยังไม่ได้ทดสอบว่าหน้าต่าง SPC เปิดค้างได้ระหว่าง New Piece
+
+## ขั้นตอนทดสอบบนเครื่อง PolyWorks
+
+1. `pip install -r requirements.txt` (มี `comtypes` สำหรับ Windows) ใช้ Python 64 บิต เพราะตั้งแต่ PolyWorks 2025 รองรับเฉพาะแอป 64 บิต (ตาม Release Notes)
+2. เปิด Workspace และ Project ตัวอย่างใน Inspector
+3. รัน `python tools\inspector_probe.py` เพื่อหา COM class ของ Workspace Manager
+4. รัน `python tools\inspector_probe.py --class <ค่าที่พบ> --project "<ชื่อ Project>"` แล้วส่งไฟล์ `tools\inspector_probe_result.json` กลับมา
+5. ตั้งค่าโหมด Inspector ในโปรแกรม แล้วทดสอบกับไฟล์สแกน 1 ไฟล์ จากนั้นเปิดดูผลในแท็บประวัติ

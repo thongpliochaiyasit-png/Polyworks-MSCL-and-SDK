@@ -4,27 +4,22 @@ Two implementations share one interface:
 
 * SimulatedInspector  - no Inspector needed. Every result it produces is stored with simulated=1
                         and shown in orange as "จำลอง" in the UI.
-* MacroInspector      - runs one MSL macro file per step through a configurable launcher command.
-                        The macro bodies live in ./msl and still contain placeholders that must be
-                        filled from the user's Command History (see docs/MSL_NEEDED_TH.md). The adapter
-                        refuses to run a macro that still contains the TODO marker, so nothing is ever
-                        sent to Inspector that was not taken from a verified source.
+* ComInspector        - drives a real PolyWorks|Inspector through the PolyWorks SDK COM API
+                        (IIMWorkspaceManager2 -> IIMInspect -> IIMCommandCenter) and runs the MSCL
+                        scripts in ./msl. Every command used is taken from the Command Reference
+                        shipped by the user (msl/iminspect_CmdDesc.htm); see docs/INSPECTOR_COM_TH.md.
 """
 from __future__ import annotations
 
-import csv
 import hashlib
 import os
 import random
-import shlex
-import subprocess
 import threading
 import time
 from pathlib import Path
 
 from .history import Job, Measurement
 
-TODO_MARKER = "TODO_FROM_COMMAND_HISTORY"
 
 
 class StepError(Exception):
@@ -161,15 +156,26 @@ def _tiny_pdf(text: str) -> bytes:
     return bytes(out)
 
 
-# ------------------------------------------------------------------ real Inspector via MSL macros
+# ------------------------------------------------------------------ real Inspector via COM + MSCL
 STEP_MACROS = {
-    "open_project": "01_open_project.pwmacro",
+    "prepare": "01_prepare.pwmacro",
     "create_piece": "02_new_piece.pwmacro",
     "import_scan": "03_import_scan.pwmacro",
     "measure": "04_measure.pwmacro",
-    "save_piece": "05_save_and_export_results.pwmacro",
+    "save_piece": "05_save.pwmacro",
+    "list_controls": "05b_list_controls.pwmacro",
+    "read_control": "05c_read_control.pwmacro",
     "export_pdf": "06_export_pdf.pwmacro",
+    "find_piece": "07_find_piece.pwmacro",
 }
+
+# formats accepted by FILE IMPORT_DATA POLYGONAL_MODEL (Command Reference)
+POLYGONAL_FORMATS = {"cnrc", "jt", "plmxml", "nas", "obj", "ply", "pol", "pqk", "stl", "stla", "stlb", "wrl"}
+
+# MEASURE CONTROL TEST TOLERANCE_ZONE_RESULT GET - possible values (Command Reference)
+_FAIL_RESULTS = {"beyond upper tolerance limit", "beyond lower tolerance limit"}
+_PASS_RESULTS = {"within upper warning zone", "within positive safe zone", "within negative safe zone",
+                 "within lower warning zone"}
 
 
 def _default_macro_dir() -> Path:
@@ -179,95 +185,147 @@ def _default_macro_dir() -> Path:
     return Path(__file__).resolve().parents[2] / "msl"
 
 
-class MacroInspector(InspectorAdapter):
-    """Runs ./msl/<step>.pwmacro through `runner_command`.
+def msl_str(value: str) -> str:
+    """Quote a value as an MSCL string literal. The reference documents no escape for '"',
+    so such values are refused instead of guessed."""
+    value = str(value)
+    if '"' in value or "\n" in value or "\r" in value:
+        raise StepError(f"ค่า {value!r} มีอักขระที่ใส่ในคำสั่ง MSL ไม่ได้ (\" หรือขึ้นบรรทัดใหม่)")
+    return f'"{value}"'
 
-    Contract with each macro (to be implemented with real MSL commands):
-      * placeholders {{NAME}} are replaced by this program before the macro is run
-      * the macro writes {{STATUS_FILE}} containing 'OK' or 'ERROR: <text>' as its last action
-      * 05_save_and_export_results writes {{RESULTS_CSV}}:
-            control,value,nominal,tol_low,tol_high   (tol_low negative, deviation based)
+
+def render_macro(template: str, values: dict[str, str]) -> str:
+    out = "\n".join(ln for ln in template.splitlines() if ln.strip() and not ln.lstrip().startswith("#"))
+    for k, v in values.items():
+        out = out.replace("{{" + k + "}}", v)
+    if "{{" in out:
+        raise StepError(f"ยังมีตัวแปรที่ไม่ได้แทนค่าในสคริปต์: {out[out.index('{{'):][:40]}")
+    return "\n".join(ln for ln in out.splitlines() if ln.strip()) + "\n"
+
+
+class ComInspector(InspectorAdapter):
+    """Real PolyWorks|Inspector through the SDK COM API.
+
+    `session_factory(job)` returns a CommandCenter for the job's project; the default one uses
+    IIMWorkspaceManager2 (see polyworks_com.py). Tests inject a fake.
+    Cancel: an MSCL script that is running cannot be interrupted from COM (the COM API has no
+    cancel method), so cancel is honoured between scripts - at the engine's safe points.
     """
     simulated = False
 
-    def __init__(self, insp_cfg, work_dir: str | Path):
+    def __init__(self, app_cfg, session_factory=None):
         super().__init__()
-        self.cfg = insp_cfg
-        self.macro_dir = Path(insp_cfg.macro_dir or _default_macro_dir())
-        self.work_dir = Path(work_dir)
-        self._proc: subprocess.Popen | None = None
+        self.app_cfg = app_cfg
+        self.cfg = app_cfg.inspector
+        self.macro_dir = Path(self.cfg.macro_dir or _default_macro_dir())
+        self._factory = session_factory or self._com_session
+        self._wm = None
+        self._cc = None
+        self._cc_key = None
+        self.scripts: list[tuple[str, str]] = []        # (step, script) - kept for the job log / tests
 
     def describe(self) -> str:
-        return f"PolyWorks|Inspector ({self.cfg.polyworks_version or 'ไม่ระบุเวอร์ชัน'}) ผ่าน MSL"
+        return f"PolyWorks|Inspector ({self.cfg.polyworks_version or 'ไม่ระบุเวอร์ชัน'}) ผ่าน COM SDK"
 
     def check_ready(self) -> list[str]:
+        from . import polyworks_com as pc
         problems = []
-        for step, fname in STEP_MACROS.items():
-            p = self.macro_dir / fname
-            if not p.exists():
-                problems.append(f"ไม่พบไฟล์ MSL {p}")
-            elif TODO_MARKER in p.read_text(encoding="utf-8", errors="replace"):
-                problems.append(f"{fname}: ยังไม่มีคำสั่ง MSL จริงจาก Command History")
-        if not self.cfg.runner_command:
-            problems.append("ยังไม่ได้ตั้งคำสั่งเรียกรัน MSL")
+        for fname in STEP_MACROS.values():
+            if not (self.macro_dir / fname).exists():
+                problems.append(f"ไม่พบไฟล์ MSL {self.macro_dir / fname}")
+        if self._factory == self._com_session and not pc.AVAILABLE:
+            problems.append(f"เชื่อม COM ไม่ได้: {pc._IMPORT_ERROR}")
         return problems
 
-    def _run(self, step: str, job: Job, extra: dict | None = None) -> Path:
-        tpl_path = self.macro_dir / STEP_MACROS[step]
-        tpl = tpl_path.read_text(encoding="utf-8")
-        if TODO_MARKER in tpl:
-            raise StepError(f"{tpl_path.name} ยังไม่มีคำสั่ง MSL จริง (ต้องใช้ Command History)")
-        jdir = self.work_dir / f"job_{job.id}"
-        jdir.mkdir(parents=True, exist_ok=True)
-        status = jdir / f"{step}.status"
-        status.unlink(missing_ok=True)
-        vals = {
-            "PROJECT_REF": job.project_ref, "PROJECT_NAME": job.project_name,
-            "PIECE_TEMPLATE": job.piece_template, "PIECE_NAME": job.piece_name,
-            "SERIAL": job.serial, "STATUS_FILE": str(status),
-            "RESULTS_CSV": str(jdir / "results.csv"),
-        }
-        vals.update(extra or {})
-        for k, v in vals.items():
-            tpl = tpl.replace("{{" + k + "}}", str(v).replace("\\", "/"))
-        macro = jdir / STEP_MACROS[step]
-        macro.write_text(tpl, encoding="utf-8")
-        cmd = self.cfg.runner_command.replace("{macro}", str(macro))
-        self._proc = subprocess.Popen(shlex.split(cmd, posix=(os.name != "nt")))
-        t0 = time.monotonic()
-        # Never kill Inspector mid-command: wait for the macro; cancel is honoured between steps.
-        while self._proc.poll() is None:
-            if time.monotonic() - t0 > self.cfg.step_timeout_s:
-                raise StepError(f"{step}: เกินเวลา {self.cfg.step_timeout_s} วินาที")
-            time.sleep(0.25)
-        # status file may be written slightly after the launcher returns
-        for _ in range(40):
-            if status.exists():
-                break
-            time.sleep(0.25)
-        if not status.exists():
-            raise StepError(f"{step}: MSL ไม่ได้เขียนไฟล์สถานะ (exit {self._proc.returncode})")
-        text = status.read_text(encoding="utf-8", errors="replace").strip()
-        if not text.upper().startswith("OK"):
-            raise StepError(f"{step}: {text}")
-        return jdir
+    # ---------- plumbing
+    def _project(self, job: Job):
+        for p in self.app_cfg.projects:
+            if p.project_name == job.project_name and p.model_name.lower() == (job.model or p.model_name).lower():
+                return p
+        for p in self.app_cfg.projects:
+            if p.project_name == job.project_name:
+                return p
+        raise StepError(f"ไม่พบการตั้งค่า Project '{job.project_name}'")
 
-    def open_project(self, job): self._run("open_project", job)
-    def create_piece(self, job): self._run("create_piece", job)
-    def import_scan(self, job, scan_path): self._run("import_scan", job, {"SCAN_FILE": scan_path})
-    def measure(self, job): self._run("measure", job)
+    def _com_session(self, job: Job):
+        from . import polyworks_com as pc
+        try:
+            if self._wm is None:
+                self._wm = pc.connect_workspace_manager(self.cfg.workspace_manager_class)
+            return pc.inspector_command_center(self._wm, job.project_ref, job.project_name,
+                                               self.cfg.start_module_if_needed)
+        except pc.ComError as e:
+            raise StepError(str(e)) from e
+
+    def _session(self, job: Job):
+        key = (job.project_ref, job.project_name)
+        if self._cc is None or self._cc_key != key:
+            self._cc = self._factory(job)
+            self._cc_key = key
+        return self._cc
+
+    def _run(self, step: str, job: Job, values: dict[str, str] | None = None):
+        tpl = (self.macro_dir / STEP_MACROS[step]).read_text(encoding="utf-8")
+        script = render_macro(tpl, values or {})
+        self.scripts.append((step, script))
+        cc = self._session(job)
+        try:
+            cc.run_script(script, STEP_MACROS[step])
+        except StepError:
+            raise
+        except Exception as e:
+            raise StepError(f"{STEP_MACROS[step]}: {e}") from e
+        return cc
+
+    # ---------- steps
+    def open_project(self, job):
+        self._cc = None                     # re-acquire for this job (project may have changed)
+        self._run("prepare", job)
+
+    def create_piece(self, job):
+        p = self._project(job)
+        serial_line = ""
+        if job.serial and self.cfg.serial_property:
+            serial_line = (f"PIECE PROPERTIES CUSTOMIZABLE ( {{ {msl_str(job.piece_name)} }}, "
+                           f"{{ {msl_str(self.cfg.serial_property)} }}, {{ {msl_str(job.serial)} }} )")
+        self._run("create_piece", job, {"PIECE_NAME": msl_str(job.piece_name),
+                                        "PIECE_TEMPLATE": msl_str(p.piece_template),
+                                        "SERIAL_LINE": serial_line})
+
+    def import_scan(self, job, scan_path):
+        p = self._project(job)
+        fmt = (p.import_format or Path(scan_path).suffix.lstrip(".")).lower()
+        if fmt not in POLYGONAL_FORMATS:
+            raise StepError(f"รูปแบบ '{fmt}' ไม่อยู่ในรายการที่ FILE IMPORT_DATA POLYGONAL_MODEL รองรับ")
+        data_arg = f", {msl_str(p.data_object)}" if p.data_object else ""
+        self._run("import_scan", job, {"SCAN_FILE": msl_str(os.path.abspath(scan_path)),
+                                       "IMPORT_FORMAT": msl_str(fmt), "DATA_OBJECT_ARG": data_arg})
+
+    def measure(self, job):
+        self._run("measure", job)
 
     def save_piece(self, job):
-        jdir = self._run("save_piece", job)
-        res = jdir / "results.csv"
-        if not res.exists():
-            raise StepError("บันทึกแล้วแต่ไม่พบไฟล์ผลวัด results.csv")
+        p = self._project(job)
+        self._run("save_piece", job)
+        cc = self._run("list_controls", job, {"CONTROL_VIEW": msl_str(p.control_view)})
+        ctrls, objs = cc.var_strs("pwt_ctrls"), cc.var_strs("pwt_objs")
+        if not ctrls:
+            raise StepError(f"Control View '{p.control_view}' ไม่มี Control (ตั้ง Control View สำหรับ SPC ใน Project)")
         out = []
-        with res.open(encoding="utf-8-sig", newline="") as f:
-            for row in csv.DictReader(f):
-                out.append(Measurement(row["control"], float(row["value"]), float(row["nominal"]),
-                                       float(row["tol_low"]), float(row["tol_high"])))
+        for ctrl, obj in zip(ctrls, objs):
+            cc = self._run("read_control", job, {"CONTROL": msl_str(ctrl), "OBJECT": msl_str(obj)})
+            meas, nom = float(cc.var_str("pwt_meas")), float(cc.var_str("pwt_nom"))
+            utl, ltl = float(cc.var_str("pwt_utl")), float(cc.var_str("pwt_ltl"))
+            test = cc.var_str("pwt_test").strip().lower()
+            status = "NG" if test in _FAIL_RESULTS else ("OK" if test in _PASS_RESULTS else "")
+            out.append(Measurement(f"{obj} / {ctrl}", meas, nom, ltl, utl, status))
         return out
 
     def export_pdf(self, job, pdf_path):
-        self._run("export_pdf", job, {"PDF_PATH": pdf_path})
+        p = self._project(job)
+        self._run("export_pdf", job, {"PDF_PATH": msl_str(os.path.abspath(pdf_path)),
+                                      "REPORT_NAME": msl_str(p.report_name)})
+
+    def piece_saved_in_inspector(self, job):
+        # The piece may exist but not be saved; PIECE NAME ALL GET cannot tell that apart -> None
+        return None

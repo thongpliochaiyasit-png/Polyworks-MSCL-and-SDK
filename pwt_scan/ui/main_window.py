@@ -19,7 +19,7 @@ from ..core import history as H
 from ..core.config import MODE_INSPECTOR, MODE_SIMULATION, AppConfig, ProjectConfig
 from ..core.engine import Engine
 from ..core.history import History
-from ..core.inspector import MacroInspector, SimulatedInspector
+from ..core.inspector import ComInspector, SimulatedInspector
 from .spc_chart import SpcChart
 
 COMMON_EXTS = [".stl", ".ply", ".obj", ".igs", ".stp", ".asc", ".txt", ".pwzip"]
@@ -103,7 +103,7 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------ engine
     def _build_engine(self):
         if self.cfg.mode == MODE_INSPECTOR:
-            adapter = MacroInspector(self.cfg.inspector, self.data_dir / "work")
+            adapter = ComInspector(self.cfg)
         else:
             adapter = SimulatedInspector(self.cfg.simulation)
         self.engine = Engine(self.cfg, self.hist, adapter, on_change=lambda k, j: self.bridge.changed.emit(k))
@@ -464,8 +464,13 @@ class MainWindow(QMainWindow):
         ig = QGroupBox("การเชื่อมต่อ Inspector (โหมดจริง)")
         il = QFormLayout(ig)
         self.ed_runner = QLineEdit()
-        self.ed_runner.setPlaceholderText("คำสั่งรันไฟล์ MSL หนึ่งไฟล์ ใช้ {macro} แทนพาธไฟล์ - ต้องยืนยันกับ PolyWorks ที่ติดตั้ง")
-        il.addRow("คำสั่งเรียกรัน MSL", self.ed_runner)
+        self.ed_runner.setPlaceholderText("ProgID หรือ {CLSID} ของ Workspace Manager - หาได้ด้วย tools\\inspector_probe.py")
+        il.addRow("COM class ของ Workspace Manager", self.ed_runner)
+        self.ed_serial_prop = QLineEdit()
+        self.ed_serial_prop.setPlaceholderText("ชื่อ Customizable Piece Property ที่เก็บ Serial (เว้นว่าง = ไม่ส่ง Serial เข้า Inspector)")
+        il.addRow("Piece Property สำหรับ Serial", self.ed_serial_prop)
+        self.chk_start_module = QCheckBox("เปิด Inspector ให้อัตโนมัติถ้า Project ยังไม่ได้เปิด (ModuleStart)")
+        il.addRow("", self.chk_start_module)
         self.ed_macro_dir = QLineEdit()
         b = QPushButton("เลือก…")
         b.clicked.connect(lambda: self._browse_dir(self.ed_macro_dir))
@@ -480,17 +485,20 @@ class MainWindow(QMainWindow):
 
         pg = QGroupBox("Project  (ชื่อ Model ตรงกับชื่อ Project เป็นค่าเริ่มต้น ถ้าต่างกันให้แก้ช่อง Project)")
         pl = QVBoxLayout(pg)
-        self.tbl_proj = QTableWidget(0, 6)
+        self.tbl_proj = QTableWidget(0, 10)
         self.tbl_proj.setHorizontalHeaderLabels(["ใช้งาน", "ชื่อ Model (ในชื่อไฟล์)", "ชื่อ Project",
-                                                 "ตัวอ้างอิง Project ใน Inspector (พาธ .pwk / ชื่อใน Workspace)",
-                                                 "Piece Template", "นามสกุลที่ Template รองรับ"])
-        self.tbl_proj.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+                                                 "Workspace (.pwk) ว่าง = ปัจจุบัน",
+                                                 "Piece Template", "นามสกุลที่ Template รองรับ",
+                                                 "Formatted Report (PDF)", "Control View (SPC)",
+                                                 "รูปแบบนำเข้า (ว่าง = ตามนามสกุล)", "Data Object ที่จะแทนที่ (ถ้ามี)"])
+        self.tbl_proj.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
+        self.tbl_proj.horizontalHeader().setDefaultSectionSize(150)
         self.tbl_proj.verticalHeader().setVisible(False)
         self.tbl_proj.itemChanged.connect(self._proj_item_changed)
         pl.addWidget(self.tbl_proj)
         r = QHBoxLayout()
         for text, fn in [("+ เพิ่ม Project", self._add_proj_row), ("ลบที่เลือก", self._del_proj_row),
-                         ("เลือกไฟล์ Project…", self._browse_proj_ref)]:
+                         ("เลือกไฟล์ Workspace…", self._browse_proj_ref)]:
             bb = QPushButton(text)
             bb.clicked.connect(fn)
             r.addWidget(bb)
@@ -547,6 +555,10 @@ class MainWindow(QMainWindow):
         cb.setCurrentText(", ".join(pc.extensions))
         cb.setToolTip("เลือกหรือพิมพ์ คั่นหลายนามสกุลด้วยจุลภาค (.stl กับ .STL ถือว่าเหมือนกัน)")
         t.setCellWidget(r, 5, cb)
+        t.setItem(r, 6, QTableWidgetItem(pc.report_name))
+        t.setItem(r, 7, QTableWidgetItem(pc.control_view))
+        t.setItem(r, 8, QTableWidgetItem(pc.import_format))
+        t.setItem(r, 9, QTableWidgetItem(pc.data_object))
         t.blockSignals(False)
 
     def _proj_item_changed(self, item):
@@ -565,10 +577,15 @@ class MainWindow(QMainWindow):
         if r < 0:
             QMessageBox.information(self, "เลือกแถว", "เลือกแถว Project ก่อน")
             return
-        f, _ = QFileDialog.getOpenFileName(self, "เลือกไฟล์ Project ของ PolyWorks", "",
-                                           "PolyWorks (*.pwk *.pwzip);;ทุกไฟล์ (*)")
+        f, _ = QFileDialog.getOpenFileName(self, "เลือกไฟล์ Workspace ของ PolyWorks", "",
+                                           "PolyWorks Workspace (*.pwk);;ทุกไฟล์ (*)")
         if f:
             self.tbl_proj.item(r, 3).setText(f)
+
+    @staticmethod
+    def _cell(t, r, c) -> str:
+        it = t.item(r, c)
+        return it.text().strip() if it else ""
 
     def _form_to_cfg(self) -> AppConfig:
         cfg = AppConfig.from_dict(self.cfg.to_dict())
@@ -579,7 +596,9 @@ class MainWindow(QMainWindow):
         m = self.ed_marker.text().strip()
         cfg.done_marker_ext = ("." + m.lstrip(".")) if m else ""
         cfg.spc_n = self.sp_spc_default.value()
-        cfg.inspector.runner_command = self.ed_runner.text().strip()
+        cfg.inspector.workspace_manager_class = self.ed_runner.text().strip()
+        cfg.inspector.serial_property = self.ed_serial_prop.text().strip()
+        cfg.inspector.start_module_if_needed = self.chk_start_module.isChecked()
         cfg.inspector.macro_dir = self.ed_macro_dir.text().strip()
         cfg.inspector.polyworks_version = self.ed_pw_version.text().strip()
         projects = []
@@ -592,7 +611,9 @@ class MainWindow(QMainWindow):
             projects.append(ProjectConfig(
                 model_name=model, project_name=(t.item(r, 2).text().strip() if t.item(r, 2) else ""),
                 project_ref=t.item(r, 3).text().strip(), piece_template=t.item(r, 4).text().strip(),
-                extensions=exts, enabled=t.item(r, 0).checkState() == Qt.Checked))
+                extensions=exts, enabled=t.item(r, 0).checkState() == Qt.Checked,
+                report_name=self._cell(t, r, 6), control_view=self._cell(t, r, 7) or "SPC",
+                import_format=self._cell(t, r, 8), data_object=self._cell(t, r, 9)))
         cfg.projects = projects
         return cfg
 
@@ -604,7 +625,9 @@ class MainWindow(QMainWindow):
         self.sp_stable.setValue(c.stable_seconds)
         self.ed_marker.setText(c.done_marker_ext)
         self.sp_spc_default.setValue(c.spc_n)
-        self.ed_runner.setText(c.inspector.runner_command)
+        self.ed_runner.setText(c.inspector.workspace_manager_class)
+        self.ed_serial_prop.setText(c.inspector.serial_property)
+        self.chk_start_module.setChecked(c.inspector.start_module_if_needed)
         self.ed_macro_dir.setText(c.inspector.macro_dir)
         self.ed_pw_version.setText(c.inspector.polyworks_version)
         self.tbl_proj.setRowCount(0)
@@ -615,7 +638,7 @@ class MainWindow(QMainWindow):
         cfg = self._form_to_cfg()
         problems = cfg.validate()
         if cfg.mode == MODE_INSPECTOR:
-            problems += MacroInspector(cfg.inspector, self.data_dir / "work").check_ready()
+            problems += ComInspector(cfg).check_ready()
         if problems:
             self.lbl_settings.setStyleSheet("color:#c62828")
             self.lbl_settings.setText("ยังไม่พร้อม: " + " • ".join(problems))

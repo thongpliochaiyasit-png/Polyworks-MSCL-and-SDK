@@ -2,7 +2,7 @@
 
 โปรแกรม Windows ที่เฝ้าโฟลเดอร์ไฟล์สแกนกลาง จับคู่ชื่อไฟล์กับ Project/Piece Template สร้าง New Piece วัด บันทึกผล ส่งออก PDF ย้ายไฟล์ไป Success/Issues และแสดง SPC ของชิ้นที่บันทึกแล้วระหว่างวัดชิ้นใหม่ ใช้แนวทางเดียวกับ Automated File Processor (AFP)
 
-> **สถานะเวอร์ชัน 0.1.0:** ใช้งานได้ครบใน **โหมดจำลอง** ส่วนโหมด Inspector จริงมีโครงสร้างพร้อมแล้ว แต่ยัง **ไม่มีคำสั่ง MSL จริง** และยังไม่ได้ทดสอบกับ Inspector ดู [docs/MSL_NEEDED_TH.md](docs/MSL_NEEDED_TH.md) และ [docs/TEST_REPORT_TH.md](docs/TEST_REPORT_TH.md)
+> **สถานะเวอร์ชัน 0.2.0:** ใช้งานได้ครบใน **โหมดจำลอง** ส่วนโหมด Inspector จริงเชื่อมผ่าน PolyWorks SDK (COM) และใช้คำสั่ง MSCL จาก Command Reference ที่ได้รับ แต่ **ยังไม่ได้ทดสอบกับ Inspector จริง** ดูรายละเอียดใน [docs/INSPECTOR_COM_TH.md](docs/INSPECTOR_COM_TH.md), [docs/MSL_NEEDED_TH.md](docs/MSL_NEEDED_TH.md) และ [docs/TEST_REPORT_TH.md](docs/TEST_REPORT_TH.md)
 
 ## ติดตั้ง
 
@@ -23,7 +23,7 @@
    - *Piece Template*: Template ที่ใช้ทำ New Piece
    - *นามสกุล*: เลือกหรือพิมพ์ได้ ถ้ามีหลายนามสกุลให้คั่นด้วยจุลภาค เช่น `.stl, .ply` โดย `.stl` กับ `.STL` ถือว่าเหมือนกัน
 3. **การทำงาน:** ตั้งเวลาที่ไฟล์ต้องนิ่งก่อนนำเข้า (ค่าเริ่มต้น 3 วินาที) และกำหนดไฟล์สัญญาณส่งเสร็จได้ถ้าต้นทางสร้างไว้ เช่น `.done` ส่วนจำนวนงานวัดพร้อมกันล็อกไว้ที่ 1
-4. **โหมด:** ใช้ *โหมดจำลอง* จนกว่าไฟล์ MSL จริงจะพร้อม แถบสีส้มด้านบนแสดงว่ากำลังอยู่ในโหมดจำลอง
+4. **โหมด:** ใช้ *โหมดจำลอง* จนกว่าจะผ่านการตรวจด้วย `tools\inspector_probe.py` บนเครื่อง PolyWorks แถบสีส้มด้านบนแสดงว่ากำลังอยู่ในโหมดจำลอง สำหรับโหมดจริง ให้กรอก COM class ของ Workspace Manager และกรอก Workspace (.pwk), Formatted Report และ Control View ของแต่ละ Project
 5. กด **ตรวจความพร้อม** แล้วกด **บันทึกการตั้งค่า** ปุ่ม Start Monitoring จะตรวจซ้ำทุกครั้ง ทั้งการมีอยู่ของโฟลเดอร์ สิทธิ์เขียนและลบ ชื่อ Model ซ้ำ Template และนามสกุล
 
 ## ใช้งานหน้างาน (แท็บ "หน้างาน")
@@ -64,9 +64,11 @@ pwt_scan/core/matching.py   จับคู่ชื่อไฟล์ / (n) / �
 pwt_scan/core/fileops.py    ตรวจไฟล์เขียนเสร็จ, ย้ายไฟล์โดยไม่เขียนทับ
 pwt_scan/core/history.py    SQLite: งาน, checkpoint, ผลวัด, log
 pwt_scan/core/engine.py     เธรดเฝ้าโฟลเดอร์ + เธรดวัดงาน, Stop, กู้คืนงานค้าง
-pwt_scan/core/inspector.py  SimulatedInspector + MacroInspector (MSL)
+pwt_scan/core/inspector.py  SimulatedInspector + ComInspector (Inspector จริงผ่าน COM)
+pwt_scan/core/polyworks_com.py  COM interface ของ PolyWorks SDK (IID จากเอกสาร SDK)
 pwt_scan/ui/                หน้าจอ PySide6 + กราฟ SPC
-msl/                        ไฟล์ MSL ต้นแบบ 6 ขั้น (รอคำสั่งจริงจาก Command History)
+msl/                        สคริปต์ MSCL ทีละขั้น + เอกสารอ้างอิง SDK/Command Reference
+tools/inspector_probe.py    ตรวจการเชื่อม COM บนเครื่อง PolyWorks (ใช้เฉพาะคำสั่ง GET)
 tests/                      ชุดทดสอบตามข้อ 7 (รันด้วย: python -m pytest)
 ```
 

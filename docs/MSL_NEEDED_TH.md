@@ -1,34 +1,18 @@
-# สิ่งที่ต้องขอเพื่อเชื่อม Inspector จริง
+# สิ่งที่ยังต้องขอ (อัปเดต 8 ธ.ค. 2026)
 
-ยังไม่ได้รับไฟล์ MSL, Command History, Project ตัวอย่าง หรือไฟล์ต้นแบบ `PWT_Scan_Processing.html` และค้นไม่พบเอกสาร MSL หรือ SDK ของ InnovMetric ที่เปิดให้ตรวจสอบได้สาธารณะ (เอกสารอยู่ในชุดติดตั้ง PolyWorks หรือ InnovMetric Customer Center) จึง **ยังไม่ได้ใส่คำสั่ง Inspector ในโปรแกรมเลยแม้แต่คำสั่งเดียว** ไฟล์ใน `msl/` มีบรรทัด `TODO_FROM_COMMAND_HISTORY` และโปรแกรมจะไม่ยอมรันไฟล์เหล่านี้จนกว่าจะใส่คำสั่งจริง
+ได้รับแล้ว: เอกสาร PolyWorks SDK COM/C++ (มี Release Notes ถึง 2026 IR5) และ Command Reference ของ Inspector ทำให้ใส่คำสั่ง MSCL จริงและเส้นทาง COM ได้ครบทั้ง 6 ขั้น (ดู [INSPECTOR_COM_TH.md](INSPECTOR_COM_TH.md))
 
-## 1. ข้อมูลระบบ
-- เวอร์ชัน PolyWorks และ IR ที่ใช้งาน (เช่น 2025 IR3) รวมถึงชนิดไลเซนส์ (Inspector อย่างเดียว หรือมี AFP / Workspace Manager)
-- Project ตัวอย่าง 2 Project พร้อม Piece Template และไฟล์สแกนตัวอย่าง (OK 1 ชิ้น และ NG 1 ชิ้น)
+ยังต้องขอ:
 
-## 2. วิธีสั่งรัน MSL จากโปรแกรมภายนอก (สำคัญที่สุด)
-ช่อง "คำสั่งเรียกรัน MSL" ในหน้าตั้งค่ารอข้อมูลนี้อยู่ ต้องการคำตอบว่า
-- จะส่ง macro ให้ **Inspector ที่เปิดค้างอยู่** รันทีละไฟล์ได้อย่างไร เช่น ผ่าน command line, ผ่าน PolyWorks SDK/COM (ชื่อ interface และเมธอด) หรือผ่านกลไกที่ AFP ใช้
-- launcher คืนค่าเมื่อ macro **รันจบ** หรือคืนค่าทันทีหลังส่งคำสั่ง
-- จะส่งคำสั่งยกเลิก macro ที่กำลังรันได้หรือไม่ (ใช้กำหนดพฤติกรรมของปุ่ม Stop)
-
-## 3. Command History ของแต่ละขั้น (ทำด้วยมือ 1 รอบ แล้วส่งคำสั่งที่บันทึกได้มา)
-| ไฟล์ | ขั้น | ต้องการคำสั่งที่ |
-|---|---|---|
-| `01_open_project.pwmacro` | เปิด Project | เปิด Project จากพาธหรือ Workspace และสลับไป Project ที่เปิดอยู่แล้ว |
-| `02_new_piece.pwmacro` | New Piece | สร้าง New Piece จาก Piece Template ตั้งชื่อ Piece และใส่ Serial/Piece property |
-| `03_import_scan.pwmacro` | นำเข้าสแกน | นำเข้าไฟล์ `.stl` (และนามสกุลอื่นที่ใช้) เข้า Piece ปัจจุบัน |
-| `04_measure.pwmacro` | วัด | รัน Alignment / Measure / Update ตาม Template |
-| `05_save_and_export_results.pwmacro` | บันทึก + ผลวัด | บันทึก Piece/Project และเขียนค่าทุก Control (ชื่อ, ค่า, nominal, tol−, tol+) ออกเป็น CSV |
-| `06_export_pdf.pwmacro` | PDF | ส่งออกรายงาน PDF ของ Piece ไปยังพาธที่กำหนด |
-
-นอกจากนี้ต้องการ
-- คำสั่ง MSL สำหรับ **เขียนไฟล์ข้อความ** เพื่อให้ macro เขียน `OK` หรือ `ERROR: ...` ลงไฟล์สถานะ
-- วิธี **จับ error** ใน MSL เพื่อให้ macro ยังเขียนไฟล์สถานะได้เมื่อขั้นใดล้มเหลว
-- วิธีตรวจว่า Piece ชื่อหนึ่ง **ถูกบันทึกแล้วหรือไม่** (ใช้ตอนเปิดโปรแกรมใหม่หลังขัดข้อง เพื่อเลี่ยงการสร้าง New Piece ซ้ำ)
-
-## 4. สิ่งที่ต้องยืนยันกับ Inspector จริง
-- นามสกุลไฟล์ที่ Piece Template แต่ละตัวนำเข้าได้จริง
-- Inspector ส่งความคืบหน้าระหว่างที่ macro รันได้หรือไม่ ถ้าไม่ได้ จะใช้ความคืบหน้าตามขั้นตอนตามที่ทำไว้ในตอนนี้
-- หน้าต่าง SPC และ Piece Filter ของ Inspector **เปิดค้างและอัปเดตได้ระหว่าง New Piece** หรือไม่ ถ้าไม่ได้ ให้ใช้แผง SPC ในโปรแกรมนี้ ซึ่งทำไว้แล้ว
-- การวัดหลาย Project พร้อมกัน (หลาย Inspector session) ทำได้ตามไลเซนส์และ MSL หรือไม่ ระหว่างนี้ล็อกไว้ที่ 1 งาน
+1. **เวอร์ชัน PolyWorks และ IR** ที่ใช้งานจริง (เอกสารที่ได้รับเป็นของ 2026 IR5)
+2. **ผลจาก `tools\inspector_probe.py`** ที่รันบนเครื่อง PolyWorks (`inspector_probe_result.json`) ใช้ยืนยัน COM class ของ Workspace Manager และยืนยันว่าตัวแปร MSCL ยังอ่านได้หลังสคริปต์จบ
+3. **Project ตัวอย่าง 2 ชุด** พร้อมข้อมูลต่อไปนี้
+   - ไฟล์ Workspace (.pwk) และชื่อ Project
+   - ชื่อ Piece Template
+   - ชื่อ Formatted Report ที่จะส่งออก PDF
+   - Control View สำหรับ SPC (ถ้ายังไม่มี ให้สร้างชื่อ `SPC`)
+   - ไฟล์สแกนตัวอย่าง 1 ไฟล์ที่ผล OK และ 1 ไฟล์ที่ผล NG
+4. **Command History** ของการทำ New Piece → นำเข้า → Play Inspection → Save → ส่งออก PDF ด้วยมือ 1 รอบ ใช้เทียบไวยากรณ์และอาร์กิวเมนต์กับสคริปต์ใน `msl/` เช่น นำเข้าเป็น Polygonal Model หรือแทนที่ Data Object เดิมใน Template
+5. **ชื่อ Customizable Piece Property** ที่ใช้เก็บ Serial Number (ถ้ามี)
+6. **ไลเซนส์:** ใช้ Inspector พร้อมกันได้กี่ตัว ต้องรู้ก่อนเปิดการวัดหลาย Project พร้อมกัน
+7. (ถ้ามี) โฟลเดอร์ `goodies\PolyWorksSDK\samples\Python` จากเครื่องที่ติดตั้ง PolyWorks ซึ่งเป็นตัวอย่าง Python อย่างเป็นทางการที่เรียก MSCL ใน Inspector ที่เปิดอยู่ ใช้เทียบวิธีเชื่อมต่อ

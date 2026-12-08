@@ -127,9 +127,12 @@ class Measurement:
     nominal: float
     tol_low: float
     tol_high: float
+    inspector_status: str = ""      # "OK"/"NG" as reported by Inspector (wins over the local check)
 
     @property
     def status(self) -> str:
+        if self.inspector_status in ("OK", "NG"):
+            return self.inspector_status
         dev = self.value - self.nominal
         return "OK" if self.tol_low <= dev <= self.tol_high else "NG"
 
