@@ -75,6 +75,19 @@ def main():
             if a.project:
                 cc = pc.inspector_command_center(wm, a.pwk, a.project, start_if_needed=False)
                 checks = {}
+                try:
+                    found = cc.detect_dialect()
+                    print("รูปแบบสคริปต์ที่คอมไพล์ผ่าน:", found)
+                except Exception as e:
+                    print("ไม่มีรูปแบบใดคอมไพล์ผ่าน:", e)
+                out["dialect_tries"] = cc.dialect_log
+                try:
+                    rc = cc.cc.CommandExecute('MACRO ECHO ( "pwt probe command" )')
+                    out["command_execute_echo"] = {"ok": bool(cc.cc.ReturnValueIsSuccess(rc)),
+                                                   "message": str(cc.cc.ReturnValueGetAsString(rc))}
+                except Exception as e:
+                    out["command_execute_echo"] = {"ok": False, "error": str(e)}
+                print("CommandExecute:", out["command_execute_echo"])
 
                 def probe(label, script, var):
                     try:

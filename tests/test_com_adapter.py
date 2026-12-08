@@ -115,3 +115,28 @@ def test_shipped_macros_exist():
     a, _, _ = make()
     probs = [p for p in a.check_ready() if "COM" not in p]
     assert probs == []
+
+
+class VersionedCC(FakeCC):
+    """Compiles only scripts whose first line is VERSION "8.0" with CRLF line endings."""
+    def ScriptExecuteFromBuffer(self, script, args):
+        if not script.startswith('VERSION "8.0"\r\n'):
+            self.scripts.append(script)
+            return FAIL
+        return super().ScriptExecuteFromBuffer(script, args)
+
+
+def test_version_header_is_detected_and_used():
+    fake = VersionedCC()
+    cc = CommandCenter(fake)
+    cc.run_script("PIECE PLAY_INSPECTION\n")
+    assert cc.version == "8.0" and cc.newline == "\r\n"
+    assert fake.scripts[-1] == 'VERSION "8.0"\r\nPIECE PLAY_INSPECTION\r\n'
+
+
+def test_no_dialect_compiles_reports_error():
+    class Never(FakeCC):
+        def ScriptExecuteFromBuffer(self, script, args):
+            return FAIL
+    with pytest.raises(Exception, match="คอมไพล์ผ่าน"):
+        CommandCenter(Never()).run_script("PIECE PLAY_INSPECTION\n")

@@ -112,18 +112,54 @@ class ComError(Exception):
     pass
 
 
+# Command Reference: 'VERSION "Version_String"' - "Must be the first line in the script".
+# The reference gives no value, so the first one that compiles on the installed Inspector is used.
+VERSION_CANDIDATES = ["", "7.0", "8.0", "9.0", "10.0", "6.0", "5.0", "4.0", "26.0", "2026"]
+NEWLINES = ["\r\n", "\n"]
+TEST_BODIES = ["DECLARE pwt_probe 42", 'MACRO ECHO ( "pwt probe" )']
+
+
 class CommandCenter:
     """Thin wrapper; `cc` is IIMCommandCenter (or a test double with the same methods)."""
 
-    def __init__(self, cc):
+    def __init__(self, cc, version: str | None = None, newline: str = "\r\n"):
         self.cc = cc
+        self.version = version          # None = not detected yet
+        self.newline = newline
+        self.dialect_log: list[dict] = []
+
+    def _compose(self, script: str, version: str, newline: str) -> str:
+        lines = [ln for ln in script.splitlines() if ln.strip() and not ln.lstrip().upper().startswith("VERSION ")]
+        if version:
+            lines.insert(0, f'VERSION "{version}"')
+        return newline.join(lines) + newline
+
+    def detect_dialect(self) -> dict:
+        """Find the VERSION header / line ending that the installed Inspector compiles."""
+        for body in TEST_BODIES:
+            for version in VERSION_CANDIDATES:
+                for nl in NEWLINES:
+                    rc = self.cc.ScriptExecuteFromBuffer(self._compose(body, version, nl), "")
+                    ok = bool(self.cc.ReturnValueIsSuccess(rc))
+                    entry = {"body": body, "version": version, "newline": repr(nl), "ok": ok}
+                    if not ok:
+                        entry["error"] = str(self.cc.ReturnValueGetAsString(rc))
+                    self.dialect_log.append(entry)
+                    if ok:
+                        self.version, self.newline = version, nl
+                        return entry
+        raise ComError("ไม่มีรูปแบบ VERSION/บรรทัดใดที่ Inspector คอมไพล์ผ่าน: "
+                       + "; ".join(f"{e['version'] or '-'}{e['newline']}: {e.get('error', '')}"
+                                   for e in self.dialect_log[:6]))
 
     def _check(self, rc: int, what: str):
         if not self.cc.ReturnValueIsSuccess(rc):
             raise ComError(f"{what}: {self.cc.ReturnValueGetAsString(rc)}")
 
     def run_script(self, script: str, what: str = "MSCL") -> None:
-        rc = self.cc.ScriptExecuteFromBuffer(script, "")
+        if self.version is None:
+            self.detect_dialect()
+        rc = self.cc.ScriptExecuteFromBuffer(self._compose(script, self.version, self.newline), "")
         self._check(rc, what)
 
     def var_count(self, name: str) -> int:
