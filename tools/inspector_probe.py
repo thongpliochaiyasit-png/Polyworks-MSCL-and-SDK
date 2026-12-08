@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from pwt_scan.core import polyworks_com as pc  # noqa: E402
 
-PROBE_VERSION = "2026-12-08e (version \"7.0\" header)"
+PROBE_VERSION = "2026-12-08f (+ --control-view read test)"
 KEYWORDS = ("polyworks", "iminspect", "workspacemanager", "imworkspace", "innovmetric")
 
 
@@ -61,6 +61,8 @@ def main():
     ap.add_argument("--class", dest="cls", default="")
     ap.add_argument("--project", default="")
     ap.add_argument("--pwk", default="")
+    ap.add_argument("--control-view", default="",
+                    help="read (GET only) the controls of this control view with the app's msl/05b + 05c scripts")
     ap.add_argument("--file-test", action="store_true",
                     help="also try ScriptExecuteFromFile (Inspector shows a modal 'Compilation Failed' box on error)")
     a = ap.parse_args()
@@ -123,6 +125,33 @@ def main():
                 probe("control_views", "DECLARE pwt_v\nMEASURE CONTROL_VIEW NAME ALL GET ( pwt_v )\n", "pwt_v")
                 probe("formatted_reports", "DECLARE pwt_v\nTREEVIEW FORMATTED_REPORT NAME ALL GET ( pwt_v )\n", "pwt_v")
                 out["checks"] = checks
+                if a.control_view:
+                    from pwt_scan.core.inspector import STEP_MACROS, _default_macro_dir, msl_str, render_macro
+                    md = _default_macro_dir()
+                    reads = {"control_view": a.control_view, "controls": []}
+                    try:
+                        cc.run_script(render_macro((md / STEP_MACROS["list_controls"]).read_text(encoding="utf-8"),
+                                                   {"CONTROL_VIEW": msl_str(a.control_view)}), "list_controls")
+                        ctrls, objs = cc.var_strs("pwt_ctrls"), cc.var_strs("pwt_objs")
+                        print(f"Control ใน '{a.control_view}':", list(zip(objs, ctrls)))
+                        for ctrl, obj in list(zip(ctrls, objs))[:5]:
+                            row = {"object": obj, "control": ctrl}
+                            try:
+                                cc.run_script(render_macro((md / STEP_MACROS["read_control"]).read_text(encoding="utf-8"),
+                                                           {"CONTROL": msl_str(ctrl), "OBJECT": msl_str(obj)}), "read_control")
+                                for v in ("pwt_meas", "pwt_nom", "pwt_utl", "pwt_ltl", "pwt_test"):
+                                    try:
+                                        row[v] = cc.var_strs(v)
+                                    except Exception as e:
+                                        row[v] = f"error: {e}"
+                            except Exception as e:
+                                row["error"] = str(e)
+                            print("  ", row)
+                            reads["controls"].append(row)
+                    except Exception as e:
+                        reads["error"] = str(e)
+                        print("อ่าน Control View ไม่ได้:", e)
+                    out["control_view_read"] = reads
         except Exception as e:
             out["error"] = str(e)
             print("ผิดพลาด:", e)

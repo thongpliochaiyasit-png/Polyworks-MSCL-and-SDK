@@ -5,7 +5,14 @@
 **ยังไม่ได้ทดสอบ** เพราะยังไม่มีเครื่องที่ติดตั้ง Inspector ให้ทดสอบ ตอนนี้มีคำสั่ง MSCL และเส้นทาง COM จากเอกสาร SDK แล้ว ขั้นแรกบนเครื่องจริงคือ `tools\inspector_probe.py` (ดู docs/INSPECTOR_COM_TH.md)
 | เวอร์ชัน PolyWorks | IR | กรณีทดสอบ | ผล |
 |---|---|---|---|
-| PolyWorks 2026 | IR6 | - | ยังไม่ได้ทดสอบ |
+| PolyWorks 2026 | IR6 (build 3498) | การเชื่อมต่อด้วย `tools/inspector_probe.py` (8 ธ.ค. 2026, Project "CNC CMM_Complex Part" ใน `Demo Data Set_Update_2026.pwk`) | **ผ่าน** ดูรายละเอียดด้านล่าง |
+| PolyWorks 2026 | IR6 | วัดงานครบรอบ (New Piece → PDF) | ยังไม่ได้ทดสอบ |
+
+ผล probe บน Inspector จริง (ใช้เฉพาะคำสั่ง GET)
+- เชื่อม COM ผ่าน `InnovMetric.PolyWorks.WorkspaceManager.26` ได้ และ `RunningModulesGet` เห็น Project ที่เปิดอยู่
+- สคริปต์คอมไพล์ผ่านเมื่อขึ้นต้นด้วย `version "7.0"` และใช้การขึ้นบรรทัดแบบ CRLF ส่วน `CommandExecute` คืนค่า "Command is successful"
+- **ตัวแปรยังอ่านผ่าน COM ได้หลังสคริปต์จบ** (`DECLARE pwt_probe 42` อ่านได้ค่า 42) จึงใช้วิธีอ่านผลวัดตามที่ออกแบบไว้ได้
+- `PIECE NAME ALL GET` คืน `piece 20230417T072015`, `MEASURE CONTROL_VIEW NAME ALL GET` คืน control view 1–5 (ยังไม่มี View ชื่อ `SPC`) และ `TREEVIEW FORMATTED_REPORT NAME ALL GET` คืน `report 1`
 
 ## ข. ผลทดสอบในโหมดจำลอง (ไม่ใช่ Inspector)
 
