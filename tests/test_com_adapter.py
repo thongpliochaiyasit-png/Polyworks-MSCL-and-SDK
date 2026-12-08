@@ -211,3 +211,24 @@ def test_measure_objects_default_to_all_features_and_points():
     sent = "\n".join(fake.scripts)
     assert 'MEASURE EXTRACT MEASURED ( { "circle 1", "slot 1", "surf pt 1" } )' in sent
     assert "ALIGN DATA_ALIGNMENT" not in sent
+
+
+def test_missing_nominal_is_not_a_failure():
+    """Real IR6 result (IMPart, surf pt 1-4): Surface Distance has no nominal value."""
+    class NoNomCC(FakeCC):
+        def ScriptExecuteFromBuffer(self, script, args):
+            rc = super().ScriptExecuteFromBuffer(script, args)
+            if 'MEASURED GET ( "Flatness"' in script:
+                self.vars.update(pwt_meas=["0.3448"], pwt_dev=["0.3448"], pwt_nom=[],
+                                 pwt_utl=["0.5"], pwt_ltl=["-0.5"], pwt_test=["Within upper warning zone"],
+                                 pwt_e2=["Error"], pwt_m2=["The control does not have a nominal value."])
+            return rc
+    a, _, _ = make()
+    fake = NoNomCC()
+    a._factory = lambda job: CommandCenter(fake)
+    j = job()
+    a.open_project(j)
+    meas = {m.control: m for m in a.save_piece(j)}
+    flat = meas["Plane Top / Flatness"]
+    assert flat.nominal == 0.0 and flat.status == "OK"
+    assert a.last_missing == []

@@ -354,9 +354,13 @@ class ComInspector(InspectorAdapter):
         out, missing = [], []
         for ctrl, obj in zip(ctrls, objs):
             r = self.read_control(job, obj, ctrl)
-            if r["meas"] is None or r["nom"] is None:
-                missing.append(f"{obj} / {ctrl}: {r['errors'].get('meas') or r['errors'].get('nom')}")
+            if r["meas"] is None:
+                missing.append(f"{obj} / {ctrl}: {r['errors'].get('meas')}")
                 continue
+            if r["nom"] is None:
+                # Seen on 2026 IR6: Surface Distance controls report "The control does not have a
+                # nominal value." Derive it from measured - deviation (0 for surface distance).
+                r["nom"] = r["meas"] - r["dev"] if r.get("dev") is not None else 0.0
             ltl = r["ltl"] if r["ltl"] is not None else float("-inf")
             utl = r["utl"] if r["utl"] is not None else float("inf")
             test = (r["test"] or "").strip().lower()

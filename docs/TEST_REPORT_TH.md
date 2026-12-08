@@ -2,11 +2,11 @@
 
 ## ก. ผลทดสอบกับ PolyWorks|Inspector จริง
 
-**ยังไม่ได้ทดสอบ** เพราะยังไม่มีเครื่องที่ติดตั้ง Inspector ให้ทดสอบ ตอนนี้มีคำสั่ง MSCL และเส้นทาง COM จากเอกสาร SDK แล้ว ขั้นแรกบนเครื่องจริงคือ `tools\inspector_probe.py` (ดู docs/INSPECTOR_COM_TH.md)
 | เวอร์ชัน PolyWorks | IR | กรณีทดสอบ | ผล |
 |---|---|---|---|
 | PolyWorks 2026 | IR6 (build 3498) | การเชื่อมต่อด้วย `tools/inspector_probe.py` (8 ธ.ค. 2026, Project "CNC CMM_Complex Part" ใน `Demo Data Set_Update_2026.pwk`) | **ผ่าน** ดูรายละเอียดด้านล่าง |
 | PolyWorks 2026 | IR6 | probe กับ Project ทดสอบหลัก "IMPart" ใน `Auto Inspection.pwk` (8 ธ.ค. 2026) | **ผ่าน**: piece 1, control view 1–2, report 1 |
+| PolyWorks 2026 | IR6 | อ่านค่า Control ใน "control view 1" ของ IMPart (probe 2026-12-08h) | **ผ่าน**: surf pt 1–4 (Surface Distance) อ่าน measured, deviation, UTL 0.5, LTL -0.5 และผล test ได้ ส่วน nominal คืน error "The control does not have a nominal value." ซึ่งเป็นปกติของ Surface Distance โปรแกรมจึงใช้ nominal = measured − deviation (= 0) และไม่นับเป็นค่าที่อ่านไม่ได้ |
 | PolyWorks 2026 | IR6 | วัดงานครบรอบ (New Piece → PDF) | ยังไม่ได้ทดสอบ |
 
 ผล probe บน Inspector จริง (ใช้เฉพาะคำสั่ง GET)
