@@ -91,6 +91,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
 
         self._load_settings_into_form()
+        self.statusBar().showMessage(f"ไฟล์ตั้งค่า: {self.cfg_path}" + ("" if self.cfg_path.exists() else " (ยังไม่มี ใช้ค่าเริ่มต้น)"), 30000)
         self._refresh_banner()
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.refresh)
@@ -511,11 +512,15 @@ class MainWindow(QMainWindow):
         r = QHBoxLayout()
         self.lbl_settings = QLabel("")
         self.lbl_settings.setWordWrap(True)
+        bimport = QPushButton("โหลดไฟล์ตั้งค่า (.json)...")
+        bimport.setToolTip("อ่านไฟล์ตั้งค่า เช่น examples\\config_IMPart.json เข้าฟอร์ม แล้วกดบันทึกการตั้งค่าเพื่อใช้งาน")
+        bimport.clicked.connect(self.on_import_settings)
         bcheck = QPushButton("ตรวจความพร้อม")
         bcheck.clicked.connect(self.on_check_settings)
         bsave = big_button("บันทึกการตั้งค่า", "#1565c0")
         bsave.clicked.connect(self.on_save_settings)
         r.addWidget(self.lbl_settings, 1)
+        r.addWidget(bimport)
         r.addWidget(bcheck)
         r.addWidget(bsave)
         v.addLayout(r)
@@ -640,6 +645,22 @@ class MainWindow(QMainWindow):
         self.tbl_proj.setRowCount(0)
         for p in c.projects:
             self._add_proj_row(p)
+
+    def on_import_settings(self):
+        f, _ = QFileDialog.getOpenFileName(self, "เลือกไฟล์ตั้งค่า", str(Path.cwd()), "Config (*.json)")
+        if not f:
+            return
+        try:
+            loaded = AppConfig.load(f)
+        except Exception as e:                       # bad JSON etc.
+            QMessageBox.warning(self, "โหลดไฟล์ตั้งค่าไม่ได้", f"{f}\n{e}")
+            return
+        keep = self.cfg
+        self.cfg = loaded
+        self._load_settings_into_form()
+        self.cfg = keep
+        self.lbl_settings.setStyleSheet("color:#1565c0")
+        self.lbl_settings.setText(f"โหลดจาก {f} แล้ว กด 'บันทึกการตั้งค่า' เพื่อใช้งาน")
 
     def on_check_settings(self):
         cfg = self._form_to_cfg()

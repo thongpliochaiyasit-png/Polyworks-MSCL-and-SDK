@@ -111,7 +111,7 @@ class AppConfig:
         p = Path(path)
         if not p.exists():
             return cls()
-        return cls.from_dict(json.loads(p.read_text(encoding="utf-8")))
+        return cls.from_dict(json.loads(p.read_text(encoding="utf-8-sig")))
 
     def save(self, path: str | Path) -> None:
         p = Path(path)
