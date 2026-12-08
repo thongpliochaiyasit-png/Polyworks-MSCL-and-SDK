@@ -14,6 +14,8 @@ Workspace Manager (COM class ที่ตั้งในหน้าตั้ง
                IIMCommandCenter::ScriptVariableGetNbValues / ScriptVariableGetValueAsString  (อ่านผลวัด)
 ```
 
+**ผล probe บนเครื่อง 2026 IR6 (8 ธ.ค. 2026):** registry มี `InnovMetric.PolyWorks.WorkspaceManager` = `{741BB2BC-AD45-4AD1-B58E-6DC2F6887A96}` จึงตั้งเป็นค่าเริ่มต้นแล้ว นอกจากนี้ยังพบ CLSID ของ IMInspect หลายรายการ (น่าจะมาจาก PolyWorks หลายเวอร์ชันที่ติดตั้งอยู่) แต่โปรแกรมไม่ได้ใช้โดยตรง เพราะเข้าถึง Inspector ผ่าน Workspace Manager
+
 IID และลำดับเมธอดของแต่ละ interface คัดมาจากไฟล์ IDL ในเอกสาร SDK (ดู `pwt_scan/core/polyworks_com.py`) เอกสาร **ไม่ได้ระบุ CLSID/ProgID ของ Workspace Manager** (อยู่ในไฟล์ `IMWorkspaceManager_i.c` ของ SDK หรือใน registry) จึงต้องกรอกเองในหน้าตั้งค่า โดยหาได้จาก `tools\inspector_probe.py`
 
 ## คำสั่ง MSCL ที่ใช้ในแต่ละขั้น
