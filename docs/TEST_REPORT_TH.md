@@ -6,6 +6,7 @@
 | เวอร์ชัน PolyWorks | IR | กรณีทดสอบ | ผล |
 |---|---|---|---|
 | PolyWorks 2026 | IR6 (build 3498) | การเชื่อมต่อด้วย `tools/inspector_probe.py` (8 ธ.ค. 2026, Project "CNC CMM_Complex Part" ใน `Demo Data Set_Update_2026.pwk`) | **ผ่าน** ดูรายละเอียดด้านล่าง |
+| PolyWorks 2026 | IR6 | probe กับ Project ทดสอบหลัก "IMPart" ใน `Auto Inspection.pwk` (8 ธ.ค. 2026) | **ผ่าน**: piece 1, control view 1–2, report 1 |
 | PolyWorks 2026 | IR6 | วัดงานครบรอบ (New Piece → PDF) | ยังไม่ได้ทดสอบ |
 
 ผล probe บน Inspector จริง (ใช้เฉพาะคำสั่ง GET)
