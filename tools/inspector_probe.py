@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from pwt_scan.core import polyworks_com as pc  # noqa: E402
 
-PROBE_VERSION = "2026-12-08g (control view + feature fallback)"
+PROBE_VERSION = "2026-12-08h (per-GET error status)"
 KEYWORDS = ("polyworks", "iminspect", "workspacemanager", "imworkspace", "innovmetric")
 
 
@@ -155,7 +155,9 @@ def main():
                             try:
                                 cc.run_script(render_macro((md / STEP_MACROS["read_control"]).read_text(encoding="utf-8"),
                                                            {"CONTROL": msl_str(ctrl), "OBJECT": msl_str(obj)}), "read_control")
-                                for v in ("pwt_meas", "pwt_nom", "pwt_utl", "pwt_ltl", "pwt_test"):
+                                for v in ("pwt_meas", "pwt_nom", "pwt_dev", "pwt_utl", "pwt_ltl", "pwt_test",
+                                          "pwt_e1", "pwt_m1", "pwt_e2", "pwt_m2", "pwt_e3", "pwt_m3",
+                                          "pwt_e4", "pwt_m4", "pwt_e5", "pwt_m5"):
                                     try:
                                         row[v] = cc.var_strs(v)
                                     except Exception as e:

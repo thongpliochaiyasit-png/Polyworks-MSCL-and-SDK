@@ -30,7 +30,8 @@ class FakeCC:
             dia = m.group(1) == "Diameter"
             self.vars.update(pwt_meas=["20.08" if dia else "0.02"], pwt_nom=["20" if dia else "0"],
                              pwt_utl=["0.05"], pwt_uwl=["0.04"], pwt_lwl=["-0.04"], pwt_ltl=["-0.05"],
-                             pwt_test=["Beyond upper tolerance limit" if dia else "Within positive safe zone"])
+                             pwt_test=["Beyond upper tolerance limit" if dia else "Within positive safe zone"],
+                             **{f"pwt_e{i}": ["No Error"] for i in range(1, 6)})
         m = re.search(r'FILE EXPORT_FORMATTED_REPORT PDF \( "([^"]+)"', script)
         if m:
             Path(m.group(1)).write_bytes(b"%PDF fake")
@@ -171,3 +172,20 @@ def test_empty_control_view_falls_back_to_features():
     ctrls, objs = a.list_controls(j, "control view 1")
     assert list(zip(objs, ctrls)) == [("cylinder 22", "Dia"), ("cylinder 23", "Dia")]
     assert 'TREEVIEW FEATURE NAME ALL GET ( pwt_objs, "On", "On" )' in "\n".join(fake.scripts)
+
+
+def test_unavailable_value_is_skipped_not_fatal():
+    class PartCC(FakeCC):
+        def ScriptExecuteFromBuffer(self, script, args):
+            rc = super().ScriptExecuteFromBuffer(script, args)
+            if 'MEASURED GET ( "Flatness"' in script:
+                self.vars["pwt_e1"], self.vars["pwt_m1"] = ["Error"], ["Control is not measured"]
+            return rc
+    a, _, _ = make()
+    fake = PartCC()
+    a._factory = lambda job: CommandCenter(fake)
+    j = job()
+    a.open_project(j)
+    meas = a.save_piece(j)
+    assert [m.control for m in meas] == ["Circle 1 / Diameter"]
+    assert "not measured" in a.last_missing[0]

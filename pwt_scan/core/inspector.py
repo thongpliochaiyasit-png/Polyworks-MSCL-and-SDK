@@ -224,6 +224,14 @@ def render_macro(template: str, values: dict[str, str]) -> str:
     return "\n".join(ln for ln in out.splitlines() if ln.strip()) + "\n"
 
 
+def _first(cc, var: str):
+    try:
+        vals = cc.var_strs(var)
+    except Exception:
+        return None
+    return vals[0] if vals else None
+
+
 class ComInspector(InspectorAdapter):
     """Real PolyWorks|Inspector through the SDK COM API.
 
@@ -331,15 +339,44 @@ class ComInspector(InspectorAdapter):
         ctrls, objs = self.list_controls(job, p.control_view)
         if not ctrls:
             raise StepError(f"ไม่พบ Control ทั้งใน Control View '{p.control_view}' และใน Feature ของ Project")
-        out = []
+        out, missing = [], []
         for ctrl, obj in zip(ctrls, objs):
-            cc = self._run("read_control", job, {"CONTROL": msl_str(ctrl), "OBJECT": msl_str(obj)})
-            meas, nom = float(cc.var_str("pwt_meas")), float(cc.var_str("pwt_nom"))
-            utl, ltl = float(cc.var_str("pwt_utl")), float(cc.var_str("pwt_ltl"))
-            test = cc.var_str("pwt_test").strip().lower()
+            r = self.read_control(job, obj, ctrl)
+            if r["meas"] is None or r["nom"] is None:
+                missing.append(f"{obj} / {ctrl}: {r['errors'].get('meas') or r['errors'].get('nom')}")
+                continue
+            ltl = r["ltl"] if r["ltl"] is not None else float("-inf")
+            utl = r["utl"] if r["utl"] is not None else float("inf")
+            test = (r["test"] or "").strip().lower()
             status = "NG" if test in _FAIL_RESULTS else ("OK" if test in _PASS_RESULTS else "")
-            out.append(Measurement(f"{obj} / {ctrl}", meas, nom, ltl, utl, status))
+            out.append(Measurement(f"{obj} / {ctrl}", r["meas"], r["nom"], ltl, utl, status))
+        self.last_missing = missing
+        if not out:
+            raise StepError("อ่านค่า Control ไม่ได้เลย: " + "; ".join(missing[:5]))
         return out
+
+    def read_control(self, job, obj: str, ctrl: str) -> dict:
+        """Run 05c and return values (None when Inspector reported an error for that GET)."""
+        cc = self._run("read_control", job, {"CONTROL": msl_str(ctrl), "OBJECT": msl_str(obj)})
+        res: dict = {"errors": {}}
+        for key, var, err, msg in [("meas", "pwt_meas", "pwt_e1", "pwt_m1"), ("nom", "pwt_nom", "pwt_e2", "pwt_m2"),
+                                   ("dev", "pwt_dev", "pwt_e3", "pwt_m3"), ("utl", "pwt_utl", "pwt_e4", "pwt_m4"),
+                                   ("ltl", "pwt_ltl", "pwt_e4", "pwt_m4"), ("test", "pwt_test", "pwt_e5", "pwt_m5")]:
+            status = _first(cc, err)
+            if status and status.strip().lower() != "no error":
+                res[key] = None
+                res["errors"][key] = _first(cc, msg) or status
+                continue
+            raw = _first(cc, var)
+            if key == "test":
+                res[key] = raw
+            else:
+                try:
+                    res[key] = float(raw) if raw not in (None, "") else None
+                except ValueError:
+                    res[key] = None
+                    res["errors"][key] = f"ค่าไม่ใช่ตัวเลข: {raw!r}"
+        return res
 
     def list_controls(self, job, control_view: str) -> tuple[list[str], list[str]]:
         """Controls of the control view; when it returns none (seen on 2026 IR6 with the project in
