@@ -479,7 +479,7 @@ class MainWindow(QMainWindow):
         h.addWidget(b)
         il.addRow("โฟลเดอร์ไฟล์ MSL", h)
         self.ed_pw_version = QLineEdit()
-        self.ed_pw_version.setPlaceholderText("เช่น PolyWorks 2025 IR3")
+        self.ed_pw_version.setPlaceholderText("เช่น PolyWorks 2026 IR6")
         il.addRow("เวอร์ชัน PolyWorks / IR", self.ed_pw_version)
         v.addWidget(ig)
 

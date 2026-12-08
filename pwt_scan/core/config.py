@@ -55,7 +55,7 @@ class InspectorConfig:
     macro_dir: str = ""             # folder with step macros (defaults to ./msl)
     serial_property: str = ""       # customizable piece property that receives the serial (empty = skip)
     start_module_if_needed: bool = True   # IIMWorkspaceManager2::ModuleStart when the project is not open
-    polyworks_version: str = ""     # e.g. "PolyWorks 2026 IR5" - recorded with every real result
+    polyworks_version: str = "PolyWorks 2026 IR6"   # version in use (confirmed by user) - recorded with every real result
 
 
 @dataclass

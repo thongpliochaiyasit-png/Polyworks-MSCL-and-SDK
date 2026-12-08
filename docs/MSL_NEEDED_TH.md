@@ -4,7 +4,7 @@
 
 ยังต้องขอ:
 
-1. **เวอร์ชัน PolyWorks และ IR** ที่ใช้งานจริง (เอกสารที่ได้รับเป็นของ 2026 IR5)
+1. ~~เวอร์ชัน PolyWorks และ IR~~ ได้รับแล้ว: **PolyWorks 2026 IR6** ส่วนเอกสาร SDK ที่ได้รับมี Release Notes ถึง 2026 IR5 ถ้ามีเอกสารของ IR6 ให้ส่งมาเพื่อเทียบอีกครั้ง
 2. **ผลจาก `tools\inspector_probe.py`** ที่รันบนเครื่อง PolyWorks (`inspector_probe_result.json`) ใช้ยืนยัน COM class ของ Workspace Manager และยืนยันว่าตัวแปร MSCL ยังอ่านได้หลังสคริปต์จบ
 3. **Project ตัวอย่าง 2 ชุด** พร้อมข้อมูลต่อไปนี้
    - ไฟล์ Workspace (.pwk) และชื่อ Project

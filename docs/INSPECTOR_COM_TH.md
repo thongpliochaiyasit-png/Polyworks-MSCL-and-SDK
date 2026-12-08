@@ -1,5 +1,7 @@
 # การเชื่อม PolyWorks|Inspector จริง (เวอร์ชัน 0.2.0)
 
+เวอร์ชันที่ใช้งานจริง: **PolyWorks 2026 IR6** (ผู้ใช้ยืนยัน 8 ธ.ค. 2026)
+
 แหล่งอ้างอิงที่ใช้ทั้งหมดคือไฟล์ที่อยู่ใน `msl/` ของ repo นี้ ได้แก่ `PolyWorksSDKReferenceGuideCOM.chm` (มี Release Notes ถึง 2026 IR5) และ `iminspect_CmdDesc.htm` (Command Reference ของ Inspector มี 14,325 คำสั่ง) ทุกคำสั่งที่โปรแกรมส่งไปยัง Inspector มีอยู่ในเอกสารเหล่านี้
 
 ## เส้นทาง COM
