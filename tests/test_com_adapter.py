@@ -17,11 +17,16 @@ class FakeCC:
     """Mimics IIMCommandCenter as exposed by comtypes (out params returned as tuples)."""
     def __init__(self, fail_on=None):
         self.scripts, self.vars, self.fail_on = [], {}, fail_on
+        self.data_objects, self.import_adds = ["IMPart.stl"], False
 
     def ScriptExecuteFromBuffer(self, script, args):
         self.scripts.append(script)
         if self.fail_on and self.fail_on in script:
             return FAIL
+        if "TREEVIEW DATA NAME ALL GET" in script:
+            self.vars["pwt_data"] = list(self.data_objects)
+        if "FILE IMPORT_DATA POLYGONAL_MODEL" in script and self.import_adds:
+            self.data_objects.append("IMPart.stl (2)")
         if "MEASURE CONTROL_VIEW CONTROL NAME ALL GET" in script:
             self.vars["pwt_ctrls"] = ["Diameter", "Flatness"]
             self.vars["pwt_objs"] = ["Circle 1", "Plane Top"]
@@ -158,6 +163,10 @@ def test_no_dialect_compiles_reports_error():
 class EmptyViewCC(FakeCC):
     def ScriptExecuteFromBuffer(self, script, args):
         rc = super().ScriptExecuteFromBuffer(script, args)
+        if "TREEVIEW DATA NAME ALL GET" in script:
+            self.vars["pwt_data"] = list(self.data_objects)
+        if "FILE IMPORT_DATA POLYGONAL_MODEL" in script and self.import_adds:
+            self.data_objects.append("IMPart.stl (2)")
         if "MEASURE CONTROL_VIEW CONTROL NAME ALL GET" in script:
             self.vars["pwt_ctrls"], self.vars["pwt_objs"] = [], []
         if "TREEVIEW FEATURE NAME ALL GET" in script:
@@ -232,3 +241,43 @@ def test_missing_nominal_is_not_a_failure():
     flat = meas["Plane Top / Flatness"]
     assert flat.nominal == 0.0 and flat.status == "OK"
     assert a.last_missing == []
+
+
+def test_import_replaces_existing_data_object():
+    a, fake, _ = make()
+    j = job()
+    a.open_project(j)
+    a.import_scan(j, j.source_path if hasattr(j, "source_path") else r"C:\scan\PumpCover (1).stl")
+    sent = "\n".join(fake.scripts)
+    assert 'TREEVIEW OBJECT SELECT ( { "IMPart.stl" }, "On" )' in sent
+    assert re.search(r'FILE IMPORT_DATA POLYGONAL_MODEL \( ".*", "stl", "IMPart.stl" \)', sent)
+
+
+def test_import_added_as_new_object_is_an_error():
+    a, fake, _ = make()
+    fake.import_adds = True
+    j = job()
+    a.open_project(j)
+    with pytest.raises(StepError, match=r"IMPart.stl \(2\)"):
+        a.import_scan(j, r"C:\scan\PumpCover (1).stl")
+
+
+def test_import_refuses_unknown_data_object():
+    a, fake, _ = make()
+    fake.data_objects = ["Scan A"]
+    j = job()
+    a.open_project(j)
+    with pytest.raises(StepError, match="IMPart.stl"):
+        a.import_scan(j, r"C:\scan\PumpCover (1).stl")
+    assert not any("FILE IMPORT_DATA" in s for s in fake.scripts)
+
+
+def test_import_without_configured_object_uses_first_data_object():
+    cfg = AppConfig(projects=[ProjectConfig("PumpCover", piece_template="PT", report_name="r")])
+    fake = FakeCC()
+    fake.data_objects = ["scan 1", "scan 2"]
+    a = ComInspector(cfg, session_factory=lambda job: CommandCenter(fake))
+    j = job()
+    a.open_project(j)
+    a.import_scan(j, r"C:\scan\PumpCover (1).stl")
+    assert re.search(r'POLYGONAL_MODEL \( ".*", "stl", "scan 1" \)', "\n".join(fake.scripts))

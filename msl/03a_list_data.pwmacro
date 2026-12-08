@@ -1,0 +1,8 @@
+# Commands verified in: PolyWorks|Inspector Command Reference (msl/iminspect_CmdDesc.htm)
+# Lines starting with # are removed by the program before sending to Inspector.
+# {{NAME}} is replaced by a quoted MSCL string (or an array literal) before execution.
+# Names of all data objects (used before and after import to make sure the scan REPLACED
+# the existing data object instead of being added as "name (2)")
+MACRO END_ON_ERROR ( "On" )
+DECLARE pwt_data
+TREEVIEW DATA NAME ALL GET ( pwt_data )

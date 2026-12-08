@@ -7,7 +7,7 @@
 | PolyWorks 2026 | IR6 (build 3498) | การเชื่อมต่อด้วย `tools/inspector_probe.py` (8 ธ.ค. 2026, Project "CNC CMM_Complex Part" ใน `Demo Data Set_Update_2026.pwk`) | **ผ่าน** ดูรายละเอียดด้านล่าง |
 | PolyWorks 2026 | IR6 | probe กับ Project ทดสอบหลัก "IMPart" ใน `Auto Inspection.pwk` (8 ธ.ค. 2026) | **ผ่าน**: piece 1, control view 1–2, report 1 |
 | PolyWorks 2026 | IR6 | อ่านค่า Control ใน "control view 1" ของ IMPart (probe 2026-12-08h) | **ผ่าน**: surf pt 1–4 (Surface Distance) อ่าน measured, deviation, UTL 0.5, LTL -0.5 และผล test ได้ ส่วน nominal คืน error "The control does not have a nominal value." ซึ่งเป็นปกติของ Surface Distance โปรแกรมจึงใช้ nominal = measured − deviation (= 0) และไม่นับเป็นค่าที่อ่านไม่ได้ |
-| PolyWorks 2026 | IR6 | วัดงานครบรอบ (New Piece → PDF) | ยังไม่ได้ทดสอบ |
+| PolyWorks 2026 | IR6 | วัดงานครบรอบ รอบที่ 1 (9 ธ.ค. 2026, Piece `IMPart_20261209_055144`) | **ไม่ผ่าน**: New Piece สำเร็จ แต่สแกนถูกเพิ่มเป็น Data Object ใหม่ `IMPart.stl (2)` แทนการ replace `IMPart.stl` แก้แล้วให้เลือก Data Object ก่อนนำเข้าและตรวจจำนวน Data Object หลังนำเข้า รอทดสอบรอบถัดไป |
 
 ผล probe บน Inspector จริง (ใช้เฉพาะคำสั่ง GET)
 - เชื่อม COM ผ่าน `InnovMetric.PolyWorks.WorkspaceManager.26` ได้ และ `RunningModulesGet` เห็น Project ที่เปิดอยู่

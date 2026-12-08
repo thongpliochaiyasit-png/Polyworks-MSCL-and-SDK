@@ -1,8 +1,13 @@
 # Commands verified in: PolyWorks|Inspector Command Reference (msl/iminspect_CmdDesc.htm)
 # Lines starting with # are removed by the program before sending to Inspector.
 # {{NAME}} is replaced by a quoted MSCL string (or an array literal) before execution.
-# From the Command History (IMPart): replaces the template's data object with the new scan
-#   FILE IMPORT_DATA POLYGONAL_MODEL ( "C:\...\IMPart.stl", "stl", "IMPart.stl" )
+# Replace the scan data of the piece, as in the Command History (IMPart 2026 IR6):
+#   TREEVIEW OBJECT SELECT NONE / TREEVIEW DATA SELECT ( 1, "On" )
+#   DATA REPLACE FROM_FILE BROWSE ( "IMPart.stl" )   <- opens a file dialog, so not used here
+#   FILE IMPORT_DATA POLYGONAL_MODEL ( "D:\PWT\Watch\IMPart.stl", "stl", "IMPart.stl" )
+# 3rd argument = existing data object name: "the imported data object will replace the existing data object"
 # formats in the reference: cnrc, jt, plmxml, nas, obj, ply, pol, pqk, stl, stla, stlb, wrl
 MACRO END_ON_ERROR ( "On" )
-FILE IMPORT_DATA POLYGONAL_MODEL ( {{SCAN_FILE}}, {{IMPORT_FORMAT}}{{DATA_OBJECT_ARG}} )
+TREEVIEW OBJECT SELECT NONE
+TREEVIEW OBJECT SELECT ( { {{DATA_OBJECT}} }, "On" )
+FILE IMPORT_DATA POLYGONAL_MODEL ( {{SCAN_FILE}}, {{IMPORT_FORMAT}}, {{DATA_OBJECT}} )

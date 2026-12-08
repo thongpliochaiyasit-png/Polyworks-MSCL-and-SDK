@@ -180,6 +180,7 @@ STEP_MACROS = {
     "prepare": "01_prepare.pwmacro",
     "create_piece": "02_new_piece.pwmacro",
     "import_scan": "03_import_scan.pwmacro",
+    "list_data": "03a_list_data.pwmacro",
     "measure": "04_measure.pwmacro",
     "list_measure_objects": "04b_list_measure_objects.pwmacro",
     "save_piece": "05_save.pwmacro",
@@ -327,9 +328,21 @@ class ComInspector(InspectorAdapter):
         fmt = (p.import_format or Path(scan_path).suffix.lstrip(".")).lower()
         if fmt not in POLYGONAL_FORMATS:
             raise StepError(f"รูปแบบ '{fmt}' ไม่อยู่ในรายการที่ FILE IMPORT_DATA POLYGONAL_MODEL รองรับ")
-        data_arg = f", {msl_str(p.data_object)}" if p.data_object else ""
+        before = self._run("list_data", job).var_strs("pwt_data")
+        target = p.data_object.strip() if p.data_object else ""
+        if not target:
+            if not before:
+                raise StepError("Piece ไม่มี Data Object เดิมให้ replace (ตั้งชื่อ Data Object ในตาราง Project)")
+            target = before[0]                         # same as TREEVIEW DATA SELECT ( 1, "On" ) in the history
+        elif target not in before:
+            raise StepError(f"ไม่พบ Data Object '{target}' ใน Piece (มี: {', '.join(before) or '-'}) จึงไม่นำเข้าเพื่อไม่ให้เกิดข้อมูลซ้ำ")
         self._run("import_scan", job, {"SCAN_FILE": msl_str(os.path.abspath(scan_path)),  # single string, as recorded
-                                       "IMPORT_FORMAT": msl_str(fmt), "DATA_OBJECT_ARG": data_arg})
+                                       "IMPORT_FORMAT": msl_str(fmt), "DATA_OBJECT": msl_str(target)})
+        after = self._run("list_data", job).var_strs("pwt_data")
+        added = [n for n in after if n not in before]
+        if added or len(after) > len(before):
+            raise StepError(f"สแกนถูกนำเข้าเป็น Data Object ใหม่ ({', '.join(added) or 'จำนวนเพิ่มขึ้น'}) "
+                            f"แทนการ replace '{target}' จึงหยุดงานนี้ไว้")
 
     def measure(self, job):
         p = self._project(job)
