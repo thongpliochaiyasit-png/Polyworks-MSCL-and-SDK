@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from pwt_scan.core import polyworks_com as pc  # noqa: E402
 
-PROBE_VERSION = "2026-12-08f (+ --control-view read test)"
+PROBE_VERSION = "2026-12-08g (control view + feature fallback)"
 KEYWORDS = ("polyworks", "iminspect", "workspacemanager", "imworkspace", "innovmetric")
 
 
@@ -134,6 +134,22 @@ def main():
                                                    {"CONTROL_VIEW": msl_str(a.control_view)}), "list_controls")
                         ctrls, objs = cc.var_strs("pwt_ctrls"), cc.var_strs("pwt_objs")
                         print(f"Control ใน '{a.control_view}':", list(zip(objs, ctrls)))
+                        reads["control_view_count"] = len(ctrls)
+                        if not ctrls:
+                            # same fallback as the app: every feature -> its controls
+                            cc.run_script(render_macro((md / STEP_MACROS["list_features"]).read_text(encoding="utf-8"), {}),
+                                          "list_features")
+                            feats = cc.var_strs("pwt_objs")
+                            reads["features"] = feats
+                            print(f"Feature ทั้งหมด ({len(feats)}):", feats[:20])
+                            for obj in feats:
+                                cc.run_script(render_macro(
+                                    (md / STEP_MACROS["list_object_controls"]).read_text(encoding="utf-8"),
+                                    {"OBJECT": msl_str(obj)}), "list_object_controls")
+                                for c in cc.var_strs("pwt_ctrls"):
+                                    ctrls.append(c)
+                                    objs.append(obj)
+                            print("Control จาก Feature:", list(zip(objs, ctrls))[:20])
                         for ctrl, obj in list(zip(ctrls, objs))[:5]:
                             row = {"object": obj, "control": ctrl}
                             try:

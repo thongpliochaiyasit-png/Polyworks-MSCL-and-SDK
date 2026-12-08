@@ -1,0 +1,7 @@
+# Commands verified in: PolyWorks|Inspector Command Reference (msl/iminspect_CmdDesc.htm)
+# Lines starting with # are removed by the program before sending to Inspector.
+# {{NAME}} is replaced by a quoted MSCL string (or an array literal) before execution.
+# MEASURE CONTROL NAME ALL GET ( out control names, object name )
+MACRO END_ON_ERROR ( "On" )
+DECLARE pwt_ctrls
+MEASURE CONTROL NAME ALL GET ( pwt_ctrls, {{OBJECT}} )

@@ -106,6 +106,25 @@ class SimulatedInspector(InspectorAdapter):
         self._saved.add(job.piece_name)
         return self._results(job)
 
+    def list_controls(self, job, control_view: str) -> tuple[list[str], list[str]]:
+        """Controls of the control view; when it returns none (seen on 2026 IR6 with the project in
+        piece-template edit mode), fall back to every feature's controls."""
+        ctrls: list[str] = []
+        objs: list[str] = []
+        if control_view:
+            cc = self._run("list_controls", job, {"CONTROL_VIEW": msl_str(control_view)})
+            ctrls, objs = cc.var_strs("pwt_ctrls"), cc.var_strs("pwt_objs")
+        if ctrls:
+            return ctrls, objs
+        cc = self._run("list_features", job)
+        for obj in cc.var_strs("pwt_objs"):
+            c2 = self._run("list_object_controls", job, {"OBJECT": msl_str(obj)})
+            for c in c2.var_strs("pwt_ctrls"):
+                ctrls.append(c)
+                objs.append(obj)
+        self.used_fallback = True
+        return ctrls, objs
+
     def export_pdf(self, job, pdf_path):
         self._wait("export_pdf", job)
         if self._has_token(job, self.cfg.fail_pdf_tokens):
@@ -165,6 +184,8 @@ STEP_MACROS = {
     "save_piece": "05_save.pwmacro",
     "list_controls": "05b_list_controls.pwmacro",
     "read_control": "05c_read_control.pwmacro",
+    "list_features": "05d_list_features.pwmacro",
+    "list_object_controls": "05e_list_object_controls.pwmacro",
     "export_pdf": "06_export_pdf.pwmacro",
     "find_piece": "07_find_piece.pwmacro",
 }
@@ -307,10 +328,9 @@ class ComInspector(InspectorAdapter):
     def save_piece(self, job):
         p = self._project(job)
         self._run("save_piece", job)
-        cc = self._run("list_controls", job, {"CONTROL_VIEW": msl_str(p.control_view)})
-        ctrls, objs = cc.var_strs("pwt_ctrls"), cc.var_strs("pwt_objs")
+        ctrls, objs = self.list_controls(job, p.control_view)
         if not ctrls:
-            raise StepError(f"Control View '{p.control_view}' ไม่มี Control (ตั้ง Control View สำหรับ SPC ใน Project)")
+            raise StepError(f"ไม่พบ Control ทั้งใน Control View '{p.control_view}' และใน Feature ของ Project")
         out = []
         for ctrl, obj in zip(ctrls, objs):
             cc = self._run("read_control", job, {"CONTROL": msl_str(ctrl), "OBJECT": msl_str(obj)})
@@ -320,6 +340,25 @@ class ComInspector(InspectorAdapter):
             status = "NG" if test in _FAIL_RESULTS else ("OK" if test in _PASS_RESULTS else "")
             out.append(Measurement(f"{obj} / {ctrl}", meas, nom, ltl, utl, status))
         return out
+
+    def list_controls(self, job, control_view: str) -> tuple[list[str], list[str]]:
+        """Controls of the control view; when it returns none (seen on 2026 IR6 with the project in
+        piece-template edit mode), fall back to every feature's controls."""
+        ctrls: list[str] = []
+        objs: list[str] = []
+        if control_view:
+            cc = self._run("list_controls", job, {"CONTROL_VIEW": msl_str(control_view)})
+            ctrls, objs = cc.var_strs("pwt_ctrls"), cc.var_strs("pwt_objs")
+        if ctrls:
+            return ctrls, objs
+        cc = self._run("list_features", job)
+        for obj in cc.var_strs("pwt_objs"):
+            c2 = self._run("list_object_controls", job, {"OBJECT": msl_str(obj)})
+            for c in c2.var_strs("pwt_ctrls"):
+                ctrls.append(c)
+                objs.append(obj)
+        self.used_fallback = True
+        return ctrls, objs
 
     def export_pdf(self, job, pdf_path):
         p = self._project(job)

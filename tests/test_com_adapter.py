@@ -148,3 +148,26 @@ def test_no_dialect_compiles_reports_error():
             return FAIL
     with pytest.raises(Exception, match="คอมไพล์ผ่าน"):
         CommandCenter(Never(), version=None).run_script("PIECE PLAY_INSPECTION\n")
+
+
+class EmptyViewCC(FakeCC):
+    def ScriptExecuteFromBuffer(self, script, args):
+        rc = super().ScriptExecuteFromBuffer(script, args)
+        if "MEASURE CONTROL_VIEW CONTROL NAME ALL GET" in script:
+            self.vars["pwt_ctrls"], self.vars["pwt_objs"] = [], []
+        if "TREEVIEW FEATURE NAME ALL GET" in script:
+            self.vars["pwt_objs"] = ["cylinder 22", "cylinder 23"]
+        if "MEASURE CONTROL NAME ALL GET" in script:
+            self.vars["pwt_ctrls"] = ["Dia"]
+        return rc
+
+
+def test_empty_control_view_falls_back_to_features():
+    cfg = AppConfig(projects=[ProjectConfig("PumpCover", piece_template="PT", report_name="r", control_view="control view 1")])
+    fake = EmptyViewCC()
+    a = ComInspector(cfg, session_factory=lambda job: CommandCenter(fake))
+    j = job()
+    a.open_project(j)
+    ctrls, objs = a.list_controls(j, "control view 1")
+    assert list(zip(objs, ctrls)) == [("cylinder 22", "Dia"), ("cylinder 23", "Dia")]
+    assert 'TREEVIEW FEATURE NAME ALL GET ( pwt_objs, "On", "On" )' in "\n".join(fake.scripts)

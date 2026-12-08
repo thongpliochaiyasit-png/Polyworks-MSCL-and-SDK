@@ -37,6 +37,8 @@ IID และลำดับเมธอดของแต่ละ interface �
 | อ่านผลวัด | `05b`, `05c` | `MEASURE CONTROL_VIEW CONTROL NAME ALL GET`, `MEASURE CONTROL MEASURED GET`, `… NOMINAL GET`, `… TOLERANCE_ZONE LIMITS GET`, `… TEST TOLERANCE_ZONE_RESULT GET` |
 | PDF | `06_export_pdf` | `FILE EXPORT_FORMATTED_REPORT PDF ( ไฟล์, "Off", ชื่อ Formatted Report )` |
 
+ถ้า Control View ไม่คืน Control เลย (พบกับ "control view 1" บน 2026 IR6 ขณะที่ Project อยู่ในโหมดแก้ไข piece template) โปรแกรมจะใช้ Control ของทุก Feature แทน ผ่าน `TREEVIEW FEATURE NAME ALL GET` และ `MEASURE CONTROL NAME ALL GET`
+
 ผล OK/NG ใช้ค่าที่ Inspector ตัดสินเอง ("Beyond upper/lower tolerance limit" = NG) และเก็บเฉพาะ Control ที่อยู่ใน Control View ที่ตั้งไว้ (ค่าเริ่มต้นชื่อ `SPC`) ดังนั้น **ทุก Project ต้องมี Control View ที่รวม Control ที่ต้องการติดตาม** ถ้าต้องการให้ผล OK/NG ของชิ้นงานครอบคลุมทุก Control ก็ต้องใส่ทุก Control ไว้ใน View นี้
 
 ## สิ่งที่ยังไม่ได้ยืนยัน (ต้องทดสอบบนเครื่องจริง)
