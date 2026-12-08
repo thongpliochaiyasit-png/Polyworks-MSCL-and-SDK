@@ -1,0 +1,15 @@
+# 05_save_and_export_results.pwmacro - บันทึก Piece และเขียนผลวัดออกเป็น CSV
+# ไฟล์ต้นแบบ: ยังไม่มีคำสั่ง MSL จริง โปรแกรมจะไม่รันไฟล์นี้จนกว่าจะลบบรรทัด TODO_FROM_COMMAND_HISTORY
+# ให้คัดลอกคำสั่งจาก Command History ของ PolyWorks|Inspector ที่ทำขั้นนี้ด้วยมือ แล้วแทนค่าคงที่ด้วยตัวแปรด้านล่าง
+# (ตรวจรูปแบบคอมเมนต์และ VERSION header กับไฟล์ .pwmacro ที่ Inspector บันทึกจริง)
+#
+# ตัวแปรที่โปรแกรมแทนค่าให้ก่อนรัน: {{PIECE_NAME}}, {{RESULTS_CSV}}, {{STATUS_FILE}}
+#
+TODO_FROM_COMMAND_HISTORY
+#   - บันทึก Piece/Project
+#   - เขียนผลวัดทุก Control ไปที่ {{RESULTS_CSV}} หัวตาราง: control,value,nominal,tol_low,tol_high
+#   - (tol_low เป็นค่าลบ เทียบกับค่า deviation จาก nominal)
+#
+# บรรทัดสุดท้ายของ macro ต้องเขียนไฟล์ {{STATUS_FILE}}:
+#   เนื้อหา 'OK' เมื่อสำเร็จ หรือ 'ERROR: <สาเหตุ>' เมื่อล้มเหลว
+#   (ต้องใช้คำสั่งเขียนไฟล์ของ MSL ที่ยืนยันแล้ว)

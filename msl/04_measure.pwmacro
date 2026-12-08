@@ -1,0 +1,13 @@
+# 04_measure.pwmacro - วัดชิ้นงาน (Alignment + Measure ตาม Template)
+# ไฟล์ต้นแบบ: ยังไม่มีคำสั่ง MSL จริง โปรแกรมจะไม่รันไฟล์นี้จนกว่าจะลบบรรทัด TODO_FROM_COMMAND_HISTORY
+# ให้คัดลอกคำสั่งจาก Command History ของ PolyWorks|Inspector ที่ทำขั้นนี้ด้วยมือ แล้วแทนค่าคงที่ด้วยตัวแปรด้านล่าง
+# (ตรวจรูปแบบคอมเมนต์และ VERSION header กับไฟล์ .pwmacro ที่ Inspector บันทึกจริง)
+#
+# ตัวแปรที่โปรแกรมแทนค่าให้ก่อนรัน: {{PIECE_NAME}}, {{STATUS_FILE}}
+#
+TODO_FROM_COMMAND_HISTORY
+#   - รันขั้น Alignment/Measure/Update ที่ Template กำหนด จนผลวัดครบทุก Control
+#
+# บรรทัดสุดท้ายของ macro ต้องเขียนไฟล์ {{STATUS_FILE}}:
+#   เนื้อหา 'OK' เมื่อสำเร็จ หรือ 'ERROR: <สาเหตุ>' เมื่อล้มเหลว
+#   (ต้องใช้คำสั่งเขียนไฟล์ของ MSL ที่ยืนยันแล้ว)

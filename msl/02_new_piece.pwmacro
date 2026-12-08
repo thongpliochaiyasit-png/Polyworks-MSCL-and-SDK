@@ -1,0 +1,14 @@
+# 02_new_piece.pwmacro - สร้าง New Piece จาก Piece Template
+# ไฟล์ต้นแบบ: ยังไม่มีคำสั่ง MSL จริง โปรแกรมจะไม่รันไฟล์นี้จนกว่าจะลบบรรทัด TODO_FROM_COMMAND_HISTORY
+# ให้คัดลอกคำสั่งจาก Command History ของ PolyWorks|Inspector ที่ทำขั้นนี้ด้วยมือ แล้วแทนค่าคงที่ด้วยตัวแปรด้านล่าง
+# (ตรวจรูปแบบคอมเมนต์และ VERSION header กับไฟล์ .pwmacro ที่ Inspector บันทึกจริง)
+#
+# ตัวแปรที่โปรแกรมแทนค่าให้ก่อนรัน: {{PIECE_TEMPLATE}}, {{PIECE_NAME}}, {{SERIAL}}, {{STATUS_FILE}}
+#
+TODO_FROM_COMMAND_HISTORY
+#   - สร้าง New Piece ชื่อ {{PIECE_NAME}} จาก Template {{PIECE_TEMPLATE}}
+#   - ถ้า {{SERIAL}} ไม่ว่าง ให้บันทึกเป็น Serial/Piece property ตามที่ Project ใช้
+#
+# บรรทัดสุดท้ายของ macro ต้องเขียนไฟล์ {{STATUS_FILE}}:
+#   เนื้อหา 'OK' เมื่อสำเร็จ หรือ 'ERROR: <สาเหตุ>' เมื่อล้มเหลว
+#   (ต้องใช้คำสั่งเขียนไฟล์ของ MSL ที่ยืนยันแล้ว)
