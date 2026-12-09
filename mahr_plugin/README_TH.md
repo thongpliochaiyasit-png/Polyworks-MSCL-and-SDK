@@ -2,44 +2,43 @@
 
 ปลั๊กอินนี้รับค่าจากเครื่องมือวัด Mahr (เช่น MarCal 16EWRi ผ่าน i-Stick / i-RF) เข้า PolyWorks|Inspector โดยใช้งานแบบเดียวกับปลั๊กอิน Mitutoyo U-Wave คือขึ้นในรายการ Plug-ins ของ Workspace Manager ติ๊ก "Load at startup" ได้ มีคำสั่ง MSCL สำหรับใช้ใน macro และมีหน้าต่าง Panel สำหรับส่งค่าเข้า Object ที่เลือกอยู่
 
-> **สถานะ 0.2.0:** สร้างเป็นปลั๊กอินแบบ registration-free COM ตามตัวอย่าง CSharpCommands ของ PolyWorks 2026 แล้ว คอมไพล์และผ่านชุดทดสอบส่วนอ่านค่า (33 ข้อ) แต่ **ยังไม่ได้ทดสอบใน PolyWorks จริง** ดู "สิ่งที่ยังต้องยืนยัน" ท้ายเอกสาร
+> **สถานะ 0.3.0:** ปลั๊กอินแบบ registration-free COM ตามตัวอย่าง CSharpCommands ของ PolyWorks 2026 ติดตั้งและขึ้นในรายการ Plug-ins แล้ว (ทดสอบ 9 ธ.ค. 2026) เวอร์ชันนี้เพิ่มการอ่านค่าจาก Text File และ Keyboard ของ MarCom ซึ่งไม่ต้องลงไดรเวอร์ ผ่านชุดทดสอบ 48 ข้อ แต่ **ยังไม่ได้ทดสอบการรับค่าใน PolyWorks จริง** ดู "สิ่งที่ยังต้องยืนยัน" ท้ายเอกสาร
 
 ## ทำไมไม่เหมือน U-Wave ทุกอย่าง
 
 U-Wave, MicroRidge และ Sylvac เป็นปลั๊กอินประเภท "Gauging device" ที่ InnovMetric เขียนเอง ซึ่ง PolyWorks SDK ไม่ได้เปิดให้บุคคลภายนอกสร้างประเภทนี้ (ใน SDK มีให้เฉพาะ Probe, Scanner, Rotary table และปลั๊กอินคำสั่ง) ปลั๊กอินนี้จึงเป็น **ปลั๊กอินคำสั่ง (IIMPlugin + IIMCommand)** ที่ใส่ค่าลง Control ด้วยคำสั่ง `MEASURE CONTROL MEASURED` ของ Inspector เอง ผลที่ได้ใน Report, SPC และ Tolerance เหมือนการกรอกค่าวัดด้วยมือ แต่ Mahr จะไม่ขึ้นในรายการ `GAUGE DEVICE` และหน้าต่าง Gauging ของ Play Inspection
 
-## เส้นทางข้อมูล
+## เส้นทางข้อมูล (ไม่ต้องลงไดรเวอร์)
 
 ```
-MarCal 16EWRi --(ไร้สาย)--> i-Stick (USB, ANT) --> MarCom Professional
-   --"Virtual Interface Box"--> COM เสมือน (เช่น COM11)  ==คู่พอร์ต VSP Eltima==  COM12 --> ปลั๊กอิน --> Inspector
+MarCal 16EWRi --(ไร้สาย)--> i-Stick (USB) --> MarCom Professional
+   --"Transfer to: Text File"--> Documents\MarComProf\dat\Device1.txt --> ปลั๊กอินเฝ้าไฟล์ --> Inspector
 ```
 
-i-Stick เป็นอุปกรณ์ ANT ไม่ใช่ COM port ปลั๊กอินจึงอ่านจาก i-Stick ตรงๆ ไม่ได้ และต้องให้ MarCom เป็นตัวกลาง ส่วนอีกทางหนึ่งคือให้ MarCom เขียนลง **Text file** แล้วให้ปลั๊กอินอ่านไฟล์นั้น (Source = TextFile)
+i-Stick เป็นอุปกรณ์ ANT ไม่ใช่ COM port ปลั๊กอินจึงอ่านจาก i-Stick ตรงไม่ได้ ต้องให้ MarCom เป็นตัวกลาง วิธีที่แนะนำคือให้ MarCom เขียนค่าลง **Text File** แล้วให้ปลั๊กอินเฝ้าไฟล์นั้น วิธีนี้ไม่ต้องติดตั้งไดรเวอร์ COM เสมือน (ซึ่งเครื่องที่เปิด Application Control ของ Windows 11 จะบล็อก)
 
-## 1. สร้างคู่ COM เสมือน (VSP Eltima)
+แหล่งค่าที่เลือกได้ใน Panel (ช่อง Source):
 
-1. ติดตั้ง `C:\Program Files (x86)\MarCom\Driver\VSP Eltima 9.0.exe` (ถ้ายังไม่ได้ติดตั้ง)
-2. เปิด Virtual Serial Port Driver แล้วสร้างคู่พอร์ต เช่น **COM11 ↔ COM12**
-   - MarCom ส่งออกที่ COM11
-   - ปลั๊กอินอ่านที่ COM12
+| Source | ใช้เมื่อ | ต้องลงไดรเวอร์ |
+|---|---|---|
+| **TextFile** (ค่าเริ่มต้น) | MarCom → Transfer to: Text File | ไม่ต้อง |
+| **Keyboard** | MarCom → Transfer to: Keyboard code (เช่นกด F2) แล้วคลิกช่อง "Keyboard input" ใน Panel ก่อน | ไม่ต้อง |
+| Serial | MarCom → Virtual Interface Box ผ่านคู่ COM เสมือน หรือเครื่องวัดที่ต่อสาย RS232 | ต้องมี COM port |
+| Simulated | ลองโดยไม่ต่อเครื่องวัด | ไม่ต้อง |
 
-## 2. ตั้งค่า MarCom Professional
+## 1. ตั้งค่า MarCom Professional (Text File)
 
-1. เมนู Einstellungen (Settings) → **Emulation of Interface Box / Schnittstellenbox-Emulation** → ติ๊ก **Active** แถวแรก แล้วเลือก **COM11**
-2. เปิดหน้าตั้งค่าเครื่องวัด i-RF1 → แท็บ **Ziel (Transfer to)** → เลือก **Virtual Interface Box** และใส่หมายเลขพอร์ต (ช่อง) เช่น 1
-3. แท็บ Einstellungen → **Anforderung über (Request via)** ตั้งเป็น **Keine (None)** เพื่อให้ส่งค่าเมื่อกดปุ่ม DATA ที่ caliper (หรือคง F2 ไว้ก็ได้ถ้าต้องการกด F2)
+1. เปิดหน้าตั้งค่าเครื่องวัด i-RF1 → แท็บ **Transfer to** → เลือก **Text File**
+2. ในช่อง **File** ใช้ค่าเดิม `C:\Users\<ชื่อผู้ใช้>\Documents\MarComProf\dat\Device1.txt` หรือเลือกไฟล์อื่นก็ได้
+3. แท็บ **Settings** → **Request via** ตั้งเป็น F2 (ตามเดิม) หรือ None ถ้าต้องการกดปุ่ม DATA ที่ caliper
 4. กด OK และตรวจว่าไอคอนเครื่องวัดเป็นสีเขียว
+5. กด DATA (หรือ F2) 2 ถึง 3 ครั้ง แล้วเปิดไฟล์ด้วย Notepad เพื่อดูว่าค่าถูกเขียนลงไฟล์
 
-ตรวจว่าค่าออกมาจริงก่อนติดตั้งปลั๊กอิน:
+ปลั๊กอินอ่านไฟล์ได้ทั้งแบบที่ MarCom เขียนต่อท้ายทีละบรรทัดและแบบเขียนทับทั้งไฟล์ ถ้าแต่ละบรรทัดมีหลายช่อง (เช่น `1;09.12.2026;12:00:01;2.73;mm`) ปลั๊กอินจะเลือกช่องที่เป็นตัวเลขทศนิยมช่องสุดท้ายให้เอง และไม่นับวันที่ เวลา หรือเลขลำดับ ถ้าเลือกผิด ให้ใส่เลขช่องใน "Text column" (1 = ช่องแรก) ไฟล์ที่เป็น UTF-16 หรือ UTF-8 ก็อ่านได้
 
-```
-pip install pyserial
-python mahr_serial_probe.py --list
-python mahr_serial_probe.py COM12
-```
+## 2. (ทางเลือก) Serial ผ่าน COM เสมือน
 
-กด DATA ที่ caliper ทุกบรรทัดควรขึ้น `value=...` ถ้าขึ้น `NOT RECOGNISED` ให้ส่งไฟล์ `mahr_serial_probe.log` กลับมา เพราะรูปแบบข้อความของ Virtual Interface Box ไม่มีเอกสารเผยแพร่ ตัวอ่านค่าจึงเขียนให้รับได้หลายแบบ (`6.97`, `+0006.970 mm`, `01+0006.97`, `01: -6,97 mm`) และไม่รับข้อความ error
+ใช้เฉพาะเครื่องที่ติดตั้งไดรเวอร์คู่ COM ได้ (เช่น VSP Eltima): สร้างคู่ COM11 ↔ COM12 แล้วตั้ง MarCom → Settings → Emulation of Interface Box → Active = COM11 และ Transfer to = Virtual Interface Box จากนั้นตั้ง Source = Serial, COM12, 9600 ใน Panel ตรวจข้อความที่ออกมาได้ด้วย `python mahr_serial_probe.py COM12`
 
 ## 3. ติดตั้งปลั๊กอิน
 
@@ -50,7 +49,7 @@ python mahr_serial_probe.py COM12
 2. ปิด PolyWorks แล้วคลิกขวา `install_plugin.bat` → **Run as administrator**
    (คัดลอก `MahrGauge.Plugin.dll` ไปที่ `C:\Program Files\InnovMetric\PolyWorks MS 2026\plugins` และลบไฟล์ของเวอร์ชัน 0.1.0 ถ้ามี)
 3. เปิด Workspace Manager → Tools → Options → **Plug-ins** → เลือก "Mahr MarCom Gauge" ติ๊ก **Load at startup** แล้วกด OK
-4. เปิด Inspector แล้วไปที่เมนู **Mahr Gauge → Mahr Gauge Panel...** (หรือรันคำสั่ง `MAHR PANEL`) ตั้ง Source = Serial, COM port = COM12, Baud 9600 แล้วกด **Save & reconnect**
+4. เปิด Inspector แล้วไปที่เมนู **Mahr Gauge → Mahr Gauge Panel...** (หรือรันคำสั่ง `MAHR PANEL`) ตั้ง Source = **TextFile** ตรวจช่อง Text file ว่าตรงกับไฟล์ใน MarCom (กด "..." เพื่อเลือกได้) แล้วกด **Save & reconnect** จากนั้นกด DATA ที่ caliper ค่าจะขึ้นตัวใหญ่ใน Panel
 
 การตั้งค่าเก็บที่ `%APPDATA%\MahrGaugePlugin\settings.ini` และบันทึกการทำงานอยู่ที่ `%APPDATA%\MahrGaugePlugin\plugin.log`
 ถ้าต้องการลองโดยไม่ต่อเครื่องวัด ให้ตั้ง Source = **Simulated** แล้วกด "Request value"
@@ -97,7 +96,7 @@ MACRO GUIDING_INSTRUCTIONS ( "Off" )
 ## โครงสร้างซอร์ส
 
 ```
-mahr_plugin/src/MahrGauge.Core/      ตัวอ่านค่า MarCom, แหล่งข้อมูล (Text file, Simulated), GaugeHub, คำสั่ง MSCL, settings.ini
+mahr_plugin/src/MahrGauge.Core/      ตัวอ่านค่า MarCom, แหล่งข้อมูล (Text file, Keyboard, Simulated), GaugeHub, คำสั่ง MSCL, settings.ini
 mahr_plugin/src/MahrGauge.Plugin/    ปลั๊กอิน COM (.NET Framework 4.8 x64, รวมซอร์ส Core ไว้ใน DLL เดียว): IIMPlugin, IIMCommandEnum, IIMUnitsUser, คำสั่ง MAHR, Serial, Panel
   Build/                             RegFreePolyWorksPlugin.targets จากตัวอย่าง CSharpCommands (ฝัง TLB + manifest)
   Interop/PolyWorksInterfaces.cs     interface COM ที่คัดจาก IDL ใน PolyWorksSDKReferenceGuideCOM.chm
@@ -116,6 +115,6 @@ tools/mahr_serial_probe.py           ดูข้อความที่ MarCom
 
 ## สิ่งที่ยังต้องยืนยันบนเครื่องจริง
 
-1. **รูปแบบข้อความของ Virtual Interface Box:** ยืนยันด้วย `mahr_serial_probe.py`
+1. **รูปแบบบรรทัดในไฟล์ Text File ของ MarCom:** ปลั๊กอินรองรับหลายแบบ แต่ยังไม่เห็นไฟล์จริง ถ้าค่าไม่ขึ้น ให้ส่งไฟล์ Device1.txt และ plugin.log มา
 2. **การรัน `MEASURE CONTROL MEASURED` จากในคำสั่งของปลั๊กอิน** และการรอค่าระหว่างที่หน้าจอ PolyWorks ยังตอบสนอง
 3. ปลั๊กอินใช้ interface COM ที่ประกาศเองจาก IDL (IID เดียวกับ `Interop.IMPluginLib.dll` ของ PolyWorks) จึง build ได้โดยไม่ต้องมี PolyWorks ติดตั้งในเครื่อง build

@@ -36,7 +36,7 @@ public class MsclAndSettingsTests
         {
             Source = SourceKind.TextFile, PortName = "COM7", BaudRate = 4800, RequestString = "?\\r",
             TextFilePath = @"C:\MarCom\out.txt", DeviceUnits = LengthUnit.Inch, ChannelFilter = 2,
-            TimeoutMs = 1234, DefaultControl = "Numerical Value", AutoConnect = false, AutoApplyToSelection = true,
+            TimeoutMs = 1234, TextColumn = 4, DefaultControl = "Numerical Value", AutoConnect = false, AutoApplyToSelection = true,
             SimulatedNominal = 12.5,
         };
         s.Save(path);
@@ -49,6 +49,7 @@ public class MsclAndSettingsTests
         Assert.Equal(LengthUnit.Inch, t.DeviceUnits);
         Assert.Equal(2, t.ChannelFilter);
         Assert.Equal(1234, t.TimeoutMs);
+        Assert.Equal(4, t.TextColumn);
         Assert.Equal("Numerical Value", t.DefaultControl);
         Assert.False(t.AutoConnect);
         Assert.True(t.AutoApplyToSelection);
@@ -60,7 +61,7 @@ public class MsclAndSettingsTests
     public void MissingFileGivesDefaults()
     {
         var s = PluginSettings.Load(Path.Combine(Path.GetTempPath(), "nope_" + Guid.NewGuid().ToString("N") + ".ini"));
-        Assert.Equal(SourceKind.Serial, s.Source);
+        Assert.Equal(SourceKind.TextFile, s.Source);
         Assert.Equal(9600, s.BaudRate);
     }
 }

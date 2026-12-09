@@ -14,6 +14,8 @@ namespace MahrGauge.Core
         TextFile,
         /// <summary>No hardware: values are generated.</summary>
         Simulated,
+        /// <summary>MarCom "Keyboard code" target typing into the plug-in panel's input box. No driver needed.</summary>
+        Keyboard,
     }
 
     /// <summary>
@@ -22,7 +24,7 @@ namespace MahrGauge.Core
     /// </summary>
     public sealed class PluginSettings
     {
-        public SourceKind Source { get; set; } = SourceKind.Serial;
+        public SourceKind Source { get; set; } = SourceKind.TextFile;
 
         public string PortName { get; set; } = "COM11";
         public int BaudRate { get; set; } = 9600;
@@ -34,7 +36,14 @@ namespace MahrGauge.Core
         /// <summary>Text sent to ask for a value (escape sequences \r \n allowed). Empty = only listen.</summary>
         public string RequestString { get; set; } = string.Empty;
 
-        public string TextFilePath { get; set; } = string.Empty;
+        public string TextFilePath { get; set; } = DefaultMarComTextFile;
+
+        /// <summary>Where MarCom Professional proposes its text file for the first device.</summary>
+        public static string DefaultMarComTextFile =>
+            System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "MarComProf", "dat", "Device1.txt");
+
+        /// <summary>Field of a delimited line holding the value (1 = first); 0 = automatic.</summary>
+        public int TextColumn { get; set; }
 
         public double SimulatedNominal { get; set; } = 6.97;
 
@@ -102,6 +111,7 @@ namespace MahrGauge.Core
             yield return Kv("StopBits", StopBits);
             yield return Kv("RequestString", RequestString);
             yield return Kv("TextFilePath", TextFilePath);
+            yield return Kv("TextColumn", TextColumn.ToString(ci));
             yield return Kv("SimulatedNominal", SimulatedNominal.ToString("R", ci));
             yield return Kv("DeviceUnits", DeviceUnits.ToString());
             yield return Kv("ChannelFilter", ChannelFilter.ToString(ci));
@@ -127,7 +137,8 @@ namespace MahrGauge.Core
                 case "parity": Parity = value; break;
                 case "stopbits": StopBits = value; break;
                 case "requeststring": RequestString = value; break;
-                case "textfilepath": TextFilePath = value; break;
+                case "textfilepath": if (value.Length > 0) TextFilePath = value; break;
+                case "textcolumn": if (int.TryParse(value, NumberStyles.Integer, ci, out int col) && col >= 0) TextColumn = col; break;
                 case "simulatednominal":
                     if (double.TryParse(value, NumberStyles.Float, ci, out double n)) SimulatedNominal = n;
                     break;

@@ -68,7 +68,7 @@ namespace MahrGauge.Plugin
 
         public int PlgVersionGet(ref int major, ref int minor, ref int dot)
         {
-            major = 0; minor = 2; dot = 0;
+            major = 0; minor = 3; dot = 0;
             return HResult.S_OK;
         }
 
@@ -88,7 +88,7 @@ namespace MahrGauge.Plugin
                 host.HostNameGet(out string hostName);
                 int ma = 0, mi = 0, dot = 0;
                 host.HostVersionGet(ref ma, ref mi, ref dot);
-                Log.Write($"Load: {PluginName} 0.2.0 in {hostName} {ma}.{mi}.{dot}");
+                Log.Write($"Load: {PluginName} 0.3.0 in {hostName} {ma}.{mi}.{dot}");
 
                 // Hidden control on the PolyWorks UI thread: gauge events arrive on serial/timer threads
                 // and are marshalled here before any MSCL is executed.
@@ -172,15 +172,19 @@ namespace MahrGauge.Plugin
         {
             Settings = s;
             Hub.ChannelFilter = s.ChannelFilter > 0 ? (int?)s.ChannelFilter : null;
+            Hub.FieldColumn = s.TextColumn;
             IGaugeSource src;
             switch (s.Source)
             {
                 case SourceKind.TextFile: src = new TextFileGaugeSource(s.TextFilePath); break;
                 case SourceKind.Simulated: src = new SimulatedGaugeSource(s.SimulatedNominal); break;
+                case SourceKind.Keyboard: src = new KeyboardGaugeSource(); break;
                 default: src = new SerialGaugeSource(s); break;
             }
             Hub.SetSource(src);
             Log.Write("Source: " + src.Description);
+            if (s.Source == SourceKind.TextFile && !System.IO.File.Exists(s.TextFilePath))
+                Log.Write("Text file does not exist yet; waiting for MarCom to create it: " + s.TextFilePath);
             if (connect && s.AutoConnect)
                 SetConnected(true);
             _panel?.RefreshState();
@@ -211,6 +215,11 @@ namespace MahrGauge.Plugin
             if (!Hub.IsConnected && !SetConnected(true))
                 return null;
             long after = Hub.Sequence;
+            if (Hub.Source is KeyboardGaugeSource)
+            {
+                ShowPanel();
+                _panel.FocusKeyboardInput();
+            }
             Hub.Source.RequestValue();
             int t = timeoutMs > 0 ? timeoutMs : Settings.TimeoutMs;
             _waiting = true;

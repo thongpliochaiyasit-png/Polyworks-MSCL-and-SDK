@@ -29,7 +29,10 @@ namespace MahrGauge.Plugin
         private readonly ComboBox _port = new ComboBox { Width = 90 };
         private readonly ComboBox _baud = new ComboBox { Width = 90 };
         private readonly TextBox _requestString = new TextBox { Width = 90 };
-        private readonly TextBox _file = new TextBox { Width = 260 };
+        private readonly TextBox _file = new TextBox { Width = 250 };
+        private readonly Button _browse = new Button { Text = "...", Width = 30 };
+        private readonly NumericUpDown _column = new NumericUpDown { Minimum = 0, Maximum = 99, Width = 60 };
+        private readonly TextBox _keyboard = new TextBox { Width = 160 };
         private readonly ComboBox _units = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 110 };
         private readonly NumericUpDown _channel = new NumericUpDown { Minimum = 0, Maximum = 999, Width = 60 };
         private readonly NumericUpDown _timeout = new NumericUpDown { Minimum = 1, Maximum = 3600, Width = 60 };
@@ -72,9 +75,13 @@ namespace MahrGauge.Plugin
             ctrlRow.Controls.Add(_control);
             var btnRow = new FlowLayoutPanel { AutoSize = true };
             btnRow.Controls.AddRange(new Control[] { _applyLast, _cancel });
-            apply.Controls.AddRange(new Control[] { _waiting, ctrlRow, _autoApply, btnRow });
+            var kbRow = new FlowLayoutPanel { AutoSize = true };
+            kbRow.Controls.Add(new Label { Text = "Keyboard input:", AutoSize = true, Margin = new Padding(0, 6, 4, 0) });
+            kbRow.Controls.Add(_keyboard);
+            kbRow.Controls.Add(new Label { Text = "(click here, then F2 / DATA)", AutoSize = true, ForeColor = Color.Gray, Margin = new Padding(4, 6, 0, 0) });
+            apply.Controls.AddRange(new Control[] { _waiting, kbRow, ctrlRow, _autoApply, btnRow });
 
-            var settings = new GroupBox { Text = "Settings", Dock = DockStyle.Top, Height = 190 };
+            var settings = new GroupBox { Text = "Settings", Dock = DockStyle.Top, Height = 215 };
             var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, AutoSize = true, Padding = new Padding(4) };
             void Row(string a, Control ca, string b, Control cb)
             {
@@ -87,9 +94,13 @@ namespace MahrGauge.Plugin
             Row("COM port", _port, "Baud", _baud);
             Row("Request string", _requestString, "Channel (0=all)", _channel);
             Row("Timeout (s)", _timeout, "Sim. nominal", _nominal);
+            Row("Text column (0=auto)", _column, null, null);
             grid.Controls.Add(new Label { Text = "Text file", AutoSize = true, Margin = new Padding(0, 6, 4, 0) });
-            grid.Controls.Add(_file);
-            grid.SetColumnSpan(_file, 3);
+            var fileRow = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0) };
+            fileRow.Controls.Add(_file);
+            fileRow.Controls.Add(_browse);
+            grid.Controls.Add(fileRow);
+            grid.SetColumnSpan(fileRow, 3);
             grid.Controls.Add(_save);
             settings.Controls.Add(grid);
 
@@ -115,6 +126,17 @@ namespace MahrGauge.Plugin
             _autoApply.CheckedChanged += (s, e) => { _plugin.Settings.AutoApplyToSelection = _autoApply.Checked; SaveQuietly(); };
             _control.Leave += (s, e) => { _plugin.Settings.DefaultControl = _control.Text.Trim(); SaveQuietly(); };
             _save.Click += (s, e) => SaveAndReconnect();
+            _browse.Click += (s, e) => BrowseFile();
+            _keyboard.KeyDown += (s, e) =>
+            {
+                if (e.KeyCode != Keys.Enter && e.KeyCode != Keys.Tab) return;
+                e.SuppressKeyPress = true;
+                string text = _keyboard.Text;
+                _keyboard.Clear();
+                if (text.Trim().Length == 0) return;
+                if (_plugin.Hub.Source is KeyboardGaugeSource kb && kb.IsOpen) kb.Push(text);
+                else _plugin.Hub.PushLine(text);      // works with any source
+            };
         }
 
         private void LoadSettingsIntoControls()
@@ -125,6 +147,7 @@ namespace MahrGauge.Plugin
             _baud.Text = s.BaudRate.ToString(CultureInfo.InvariantCulture);
             _requestString.Text = s.RequestString;
             _file.Text = s.TextFilePath;
+            _column.Value = Math.Max(0, Math.Min(99, s.TextColumn));
             _units.SelectedItem = (s.DeviceUnits == LengthUnit.Inch ? LengthUnit.Inch : LengthUnit.Millimeter).ToString();
             _channel.Value = Math.Max(0, Math.Min(999, s.ChannelFilter));
             _timeout.Value = Math.Max(1, Math.Min(3600, s.TimeoutMs / 1000));
@@ -141,6 +164,7 @@ namespace MahrGauge.Plugin
             if (int.TryParse(_baud.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int b)) s.BaudRate = b;
             s.RequestString = _requestString.Text;
             s.TextFilePath = _file.Text.Trim();
+            s.TextColumn = (int)_column.Value;
             if (Enum.TryParse(_units.SelectedItem as string, out LengthUnit u)) s.DeviceUnits = u;
             s.ChannelFilter = (int)_channel.Value;
             s.TimeoutMs = (int)_timeout.Value * 1000;
@@ -151,6 +175,36 @@ namespace MahrGauge.Plugin
             s.Save(PluginSettings.DefaultPath);
             _plugin.Log.Write("Settings saved to " + PluginSettings.DefaultPath);
             _plugin.ApplySettings(s, connect: true);
+        }
+
+        private void BrowseFile()
+        {
+            using (var dlg = new OpenFileDialog
+            {
+                Title = "MarCom text file (Transfer to: Text File)",
+                Filter = "Text files (*.txt;*.csv)|*.txt;*.csv|All files (*.*)|*.*",
+                CheckFileExists = false,
+            })
+            {
+                try
+                {
+                    string dir = System.IO.Path.GetDirectoryName(_file.Text);
+                    if (!string.IsNullOrEmpty(dir) && System.IO.Directory.Exists(dir)) dlg.InitialDirectory = dir;
+                }
+                catch (ArgumentException) { }
+                if (dlg.ShowDialog(this) == DialogResult.OK)
+                {
+                    _file.Text = dlg.FileName;
+                    _source.SelectedItem = SourceKind.TextFile.ToString();
+                }
+            }
+        }
+
+        public void FocusKeyboardInput()
+        {
+            if (IsDisposed) return;
+            Activate();
+            _keyboard.Focus();
         }
 
         private void SaveQuietly()

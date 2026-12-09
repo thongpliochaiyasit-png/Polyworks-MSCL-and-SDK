@@ -23,6 +23,9 @@ namespace MahrGauge.Core
         /// <summary>Only accept lines carrying this channel number (lines without a channel are always accepted).</summary>
         public int? ChannelFilter { get; set; }
 
+        /// <summary>Field to read in delimited lines (1 = first); 0 = automatic. See <see cref="MarComLineParser.Parse(string, DateTime, int)"/>.</summary>
+        public int FieldColumn { get; set; }
+
         public IGaugeSource Source
         {
             get { lock (_lock) return _source; }
@@ -90,7 +93,7 @@ namespace MahrGauge.Core
         /// <summary>Feeds one line as if the source had sent it. Returns the accepted reading or null.</summary>
         public GaugeReading PushLine(string line)
         {
-            GaugeReading r = MarComLineParser.Parse(line, _clock());
+            GaugeReading r = MarComLineParser.Parse(line, _clock(), FieldColumn);
             if (r == null)
             {
                 Log?.Invoke(this, "Ignored line: \"" + (line ?? string.Empty).Trim() + "\"");
