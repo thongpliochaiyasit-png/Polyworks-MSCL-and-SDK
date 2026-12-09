@@ -67,6 +67,9 @@ namespace MahrGauge.Core
         /// <summary>With AutoApplyToSelection: each value goes to the next selected object instead of all of them.</summary>
         public bool OneObjectPerValue { get; set; } = true;
 
+        /// <summary>Each value fills PolyWorks' Gauge dialog (Create Measured Component) and presses Create.</summary>
+        public bool FillGaugeDialog { get; set; } = true;
+
         public static string DefaultPath =>
             System.IO.Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -123,6 +126,7 @@ namespace MahrGauge.Core
             yield return Kv("AutoConnect", AutoConnect ? "true" : "false");
             yield return Kv("AutoApplyToSelection", AutoApplyToSelection ? "true" : "false");
             yield return Kv("OneObjectPerValue", OneObjectPerValue ? "true" : "false");
+            yield return Kv("FillGaugeDialog", FillGaugeDialog ? "true" : "false");
         }
 
         private static KeyValuePair<string, string> Kv(string k, string v) => new KeyValuePair<string, string>(k, v ?? string.Empty);
@@ -155,6 +159,7 @@ namespace MahrGauge.Core
                 case "autoconnect": AutoConnect = ParseBool(value, AutoConnect); break;
                 case "autoapplytoselection": AutoApplyToSelection = ParseBool(value, AutoApplyToSelection); break;
                 case "oneobjectpervalue": OneObjectPerValue = ParseBool(value, OneObjectPerValue); break;
+                case "fillgaugedialog": FillGaugeDialog = ParseBool(value, FillGaugeDialog); break;
             }
         }
 

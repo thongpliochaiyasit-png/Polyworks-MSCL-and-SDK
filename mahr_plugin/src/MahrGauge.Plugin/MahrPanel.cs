@@ -22,6 +22,9 @@ namespace MahrGauge.Plugin
         private readonly Label _value = new Label { Text = "—", AutoSize = false, Height = 56, Dock = DockStyle.Top, TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 26f, FontStyle.Bold) };
         private readonly Label _waiting = new Label { Text = "Waiting for gauge…  (Esc = cancel)", AutoSize = true, ForeColor = Color.DarkOrange, Visible = false };
         private readonly TextBox _control = new TextBox { Width = 220 };
+        private readonly CheckBox _gaugeMode = new CheckBox { Text = "Gauge mode: fill the Gauge dialog and press Create", AutoSize = true, Font = new Font("Segoe UI", 9f, FontStyle.Bold) };
+        private readonly Button _startGauge = new Button { Text = "Start Gauge on selection", Width = 170 };
+        private readonly Button _dumpGauge = new Button { Text = "Log Gauge dialog", Width = 120 };
         private readonly CheckBox _autoApply = new CheckBox { Text = "Send each value to the selected objects", AutoSize = true };
         private readonly CheckBox _oneByOne = new CheckBox { Text = "One object per value (step through the selection)", AutoSize = true };
         private readonly TextBox _objects = new TextBox { Width = 300 };
@@ -91,7 +94,11 @@ namespace MahrGauge.Plugin
             objRow.Controls.Add(_objects);
             var seqRow = new FlowLayoutPanel { AutoSize = true };
             seqRow.Controls.AddRange(new Control[] { _seqBack, _seqSkip, _seqRestart, _seq });
-            apply.Controls.AddRange(new Control[] { _waiting, kbRow, ctrlRow, _autoApply, _oneByOne, objRow,
+            var gaugeRow = new FlowLayoutPanel { AutoSize = true };
+            gaugeRow.Controls.AddRange(new Control[] { _startGauge, _dumpGauge });
+            apply.Controls.AddRange(new Control[] { _waiting, _gaugeMode, gaugeRow,
+                new Label { Text = "Other mode (gauge mode off): set the measured value of a control", AutoSize = true, ForeColor = Color.Gray },
+                kbRow, ctrlRow, _autoApply, _oneByOne, objRow,
                 new Label { Text = "(empty = objects selected in the tree view; separate names with ';')", AutoSize = true, ForeColor = Color.Gray },
                 seqRow, btnRow });
 
@@ -138,6 +145,9 @@ namespace MahrGauge.Plugin
             _cancel.Click += (s, e) => CancelRequested = true;
             _applyLast.Click += (s, e) => ApplyLast();
             _autoApply.CheckedChanged += (s, e) => { _plugin.Settings.AutoApplyToSelection = _autoApply.Checked; SaveQuietly(); };
+            _gaugeMode.CheckedChanged += (s, e) => { _plugin.Settings.FillGaugeDialog = _gaugeMode.Checked; SaveQuietly(); };
+            _startGauge.Click += (s, e) => _plugin.StartGauge();
+            _dumpGauge.Click += (s, e) => _plugin.LogGaugeDialog();
             _oneByOne.CheckedChanged += (s, e) => { _plugin.Settings.OneObjectPerValue = _oneByOne.Checked; SaveQuietly(); };
             _objects.TextChanged += (s, e) => _plugin.ManualObjects = Mscl.SplitNames(_objects.Text);
             _seqBack.Click += (s, e) => { _plugin.Sequence.Back(); RefreshSequence(); };
@@ -179,6 +189,7 @@ namespace MahrGauge.Plugin
             _control.Text = s.DefaultControl;
             _autoApply.Checked = s.AutoApplyToSelection;
             _oneByOne.Checked = s.OneObjectPerValue;
+            _gaugeMode.Checked = s.FillGaugeDialog;
             RefreshSequence();
         }
 
@@ -198,6 +209,7 @@ namespace MahrGauge.Plugin
             s.DefaultControl = _control.Text.Trim();
             s.AutoApplyToSelection = _autoApply.Checked;
             s.OneObjectPerValue = _oneByOne.Checked;
+            s.FillGaugeDialog = _gaugeMode.Checked;
             s.AutoConnect = true;
             s.Save(PluginSettings.DefaultPath);
             _plugin.Log.Write("Settings saved to " + PluginSettings.DefaultPath);

@@ -18,7 +18,7 @@
     <Prefer32Bit>false</Prefer32Bit>
     <RootNamespace>MahrGauge.Plugin</RootNamespace>
     <AssemblyName>MahrGaugePlugin</AssemblyName>
-    <Version>0.5.0</Version>
+    <Version>0.6.0</Version>
     <RegisterForComInterop>false</RegisterForComInterop>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
@@ -29,6 +29,9 @@
   <ItemGroup>
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />
+    <Reference Include="UIAutomationClient" />
+    <Reference Include="UIAutomationTypes" />
+    <Reference Include="WindowsBase" />
     <!--
       PolyWorks interop assemblies, copied from the PolyWorks MS 2026 IR6 plugins folder, referenced
       exactly like the CSharpCommands sample. They are already in every PolyWorks plugins folder, so

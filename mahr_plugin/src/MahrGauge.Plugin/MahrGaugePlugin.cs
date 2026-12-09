@@ -25,7 +25,7 @@ namespace MahrGauge.Plugin
         public const string ClassGuid = "6B1E0C4A-3D52-4F7B-9A2E-5C8D7F01A3B9";
         public const string ProgIdText = "MahrGauge.PolyWorksPlugin";
         public const string PluginName = "Mahr MarCom Gauge";
-        public const string Version = "0.5.0";        // first 31 chars are the plug-in's unique ID
+        public const string Version = "0.6.0";        // first 31 chars are the plug-in's unique ID
         public const string MenuPath = "Mahr Gauge\\Mahr Gauge Panel...";   // own top-level menu, as in the CSharpCommands sample
 
         private readonly List<PluginCommand> _commands;
@@ -72,7 +72,7 @@ namespace MahrGauge.Plugin
         // Obsolete since PolyWorks 2022 IR3 (no longer called), kept for the interface.
         public void PlgVersionGet(ref int major, ref int minor, ref int dot)
         {
-            major = 0; minor = 5; dot = 0;
+            major = 0; minor = 6; dot = 0;
         }
 
         public int Load(IIMHost host)
@@ -294,6 +294,43 @@ namespace MahrGauge.Plugin
             return ok;
         }
 
+        private readonly object _gaugeLock = new object();
+        private GaugeDialogFiller _gauge;
+
+        public GaugeDialogFiller Gauge => _gauge ?? (_gauge = new GaugeDialogFiller(Log.Write));
+
+        private void FillGauge(double value)
+        {
+            lock (_gaugeLock)
+            {
+                try { Gauge.Fill(value, out _); }
+                catch (Exception ex) { Log.Write("Gauge fill failed: " + ex.Message); }
+            }
+        }
+
+        /// <summary>Logs the controls of the open Gauge dialog (diagnostics), off the UI thread.</summary>
+        public void LogGaugeDialog() =>
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try { Log.Write(Gauge.Describe()); }
+                catch (Exception ex) { Log.Write("Gauge dialog: " + ex.Message); }
+            });
+
+        /// <summary>Starts PolyWorks' Gauge on the selected objects (automatic viewpoint on). UI thread.</summary>
+        public void StartGauge()
+        {
+            if (!Hub.IsConnected) SetConnected(true);
+            ApplyMscl("GAUGE DISPLAY AUTOMATIC_VIEWPOINT ( \"On\" )");
+            ApplyMscl("MEASURE OBJECT GAUGE ( )");
+        }
+
+        private bool ApplyMscl(string cmd)
+        {
+            string err = _inspector?.Execute(cmd) ?? "Inspector not available.";
+            Log.Write((err == null ? "OK  " : "FAILED  ") + cmd + (err == null ? string.Empty : "  -> " + err));
+            return err == null;
+        }
+
         public void RefreshPanelSequence() => _panel?.RefreshSequence();
 
         private bool IsUiThread => _uiThreadId == Thread.CurrentThread.ManagedThreadId;
@@ -351,6 +388,15 @@ namespace MahrGauge.Plugin
         private void OnReading(object sender, GaugeReading r)
         {
             Log.Write($"Value #{r.Sequence}: {r}  (raw \"{r.Raw}\")");
+            if (Settings.FillGaugeDialog && !_waiting)
+            {
+                double v = ToProjectUnits(r);
+                // UI Automation must not run on the PolyWorks UI thread.
+                ThreadPool.QueueUserWorkItem(_ => FillGauge(v));
+                if (_dispatcher != null && _dispatcher.IsHandleCreated)
+                    _dispatcher.BeginInvoke((Action)(() => _panel?.ShowReading(r)));
+                return;
+            }
             if (_dispatcher == null || !_dispatcher.IsHandleCreated)
                 return;
             _dispatcher.BeginInvoke((Action)(() =>

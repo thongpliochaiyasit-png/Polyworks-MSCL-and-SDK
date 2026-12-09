@@ -61,6 +61,7 @@ i-Stick เป็นอุปกรณ์ ANT ไม่ใช่ COM port ปล
 - เลือก Object (เช่น Custom Measurement) ใน Tree View
 - ใส่ชื่อ Control ในช่อง **Control name(s)** (ดูชื่อได้จากคอลัมน์ Control ของ Object นั้น)
 - กด DATA ที่ caliper แล้วกด **Send last value to selection** หรือติ๊ก **Send each value to the selected objects** เพื่อให้ส่งค่าทุกครั้งที่กด DATA
+- **Gauge mode (ค่าเริ่มต้น, v0.6.0):** เลือก object หลายตัวใน Tree View แล้วกด **Start Gauge on selection** (หรือเปิด Gauge เอง) ทุกครั้งที่กด DATA ปลั๊กอินจะเอาค่าจาก Text File ไปใส่ช่องค่า (เช่น Diameter) ในหน้าต่าง "Create Measured Component" แล้วกด Create ให้เอง PolyWorks จะสร้างค่า measured และไปที่ object ถัดไป ทั้งหมดนี้ใช้ Windows UI Automation จึงไม่ขึ้นกับตำแหน่ง mouse ถ้าหาช่องไม่เจอ กด **Log Gauge dialog** แล้วส่ง plugin.log มา
 - **วัดทีละ object:** ติ๊ก **Send each value to the selected objects** และ **One object per value** แล้วเลือก object หลายตัวใน Tree View (เช่น circle 4–8) กด DATA แต่ละครั้ง ค่าจะเข้า object ถัดไปตามลำดับ ช่อง **Objects in order** ใช้พิมพ์ชื่อ object เองได้ (คั่นด้วย `;`) ถ้าเว้นว่างจะใช้ object ที่เลือกอยู่ ปุ่ม Back / Skip / Restart ใช้ย้อน ข้าม หรือเริ่มใหม่
 - ในมาโคร: `MAHR MEASURE SEQUENCE ( "Diameter", "", 60000 )` รอค่าทีละ object จนครบ (กด Esc เพื่อหยุด)
 
