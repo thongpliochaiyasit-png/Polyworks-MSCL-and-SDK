@@ -128,3 +128,32 @@ public class TextFileUnterminatedTests
         finally { File.Delete(path); }
     }
 }
+
+public class RealMarComFileTests
+{
+    // Device1.txt written by MarCom Professional ("Transfer to: Text File"), MarCal 16EWRi, 4 DATA presses
+    // on the user's PC (2026-12-09): one value per line, '.' decimal point, CR/LF, appended.
+    [Fact]
+    public void ReadsEachAppendedValueOfTheRealFile()
+    {
+        string path = Path.Combine(Path.GetTempPath(), "mahr_" + Guid.NewGuid().ToString("N") + ".txt");
+        File.WriteAllText(path, "");
+        try
+        {
+            using var hub = new GaugeHub();
+            var values = new System.Collections.Generic.List<double>();
+            hub.ReadingReceived += (s, r) => values.Add(r.ToMillimeters(LengthUnit.Millimeter));
+            var src = new TextFileGaugeSource(path, pollMs: 60000);
+            hub.SetSource(src);
+            hub.Connect();
+            foreach (string v in new[] { "9.92", "8.48", "11.38", "10.37" })
+            {
+                File.AppendAllText(path, v + "\r\n");
+                src.Poll();
+            }
+            src.Poll();
+            Assert.Equal(new[] { 9.92, 8.48, 11.38, 10.37 }, values);
+        }
+        finally { File.Delete(path); }
+    }
+}
