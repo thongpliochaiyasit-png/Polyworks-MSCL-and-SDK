@@ -1,0 +1,25 @@
+version "7.0"
+# Example: put values from the Mahr caliper (MarCal 16EWRi via MarCom) into Inspector controls.
+# Needs the "Mahr MarCom Gauge" plug-in loaded in PolyWorks|Inspector.
+# Change the control name ("Diameter") and the object names ("circle 1", "circle 2") to the ones in your project.
+# MEASURE CONTROL NAME ALL GET ( names, "circle 1" ) lists the control names of an object.
+# While the macro waits for a value, press Esc to cancel.
+
+MAHR CONNECT ( "On" )
+DECLARE v
+
+# circle 1: wait for DATA on the caliper, then set the measured value of its Diameter control
+MACRO GUIDING_INSTRUCTIONS ( "On", "circle 1 - Diameter", "Press DATA on the Mahr caliper" )
+MAHR MEASURE ( v, 60000 )
+MEASURE CONTROL MEASURED ( { "Diameter" }, $v, { "circle 1" } )
+
+# circle 2
+MACRO GUIDING_INSTRUCTIONS ( "On", "circle 2 - Diameter", "Press DATA on the Mahr caliper" )
+MAHR MEASURE ( v, 60000 )
+MEASURE CONTROL MEASURED ( { "Diameter" }, $v, { "circle 2" } )
+
+MACRO GUIDING_INSTRUCTIONS ( "Off" )
+
+# 3) One value per object, in order: select circle 4 ... circle 8 in the tree view first
+#    (or list them: "circle 4; circle 5; circle 6"). Each DATA press fills the next object. Esc stops.
+MAHR MEASURE SEQUENCE ( "Diameter", "", 60000 )

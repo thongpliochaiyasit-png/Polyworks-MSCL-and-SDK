@@ -1,0 +1,62 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    PolyWorks|Inspector plug-in, .NET Framework 4.8 x64, built the way the PolyWorks 2026 IR5+
+    CSharpCommands sample does it: a single registration-free COM DLL with the type library and the
+    COM manifest embedded (Build\RegFreePolyWorksPlugin.targets, copied from the sample).
+    Install = copy MahrGaugePlugin.dll (no dot in the name, like every PolyWorks plug-in) to the PolyWorks plugins folder. No RegAsm.
+
+    The embedding step needs TlbExp.exe and mt.exe (Visual Studio / Windows SDK), so it runs only
+    when building with Visual Studio's MSBuild on Windows:
+        msbuild MahrGauge.Plugin.csproj /restore /p:Configuration=Release
+    `dotnet build` (any OS) still compiles the code, without the embedding.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>8.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <PlatformTarget>x64</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <RootNamespace>MahrGauge.Plugin</RootNamespace>
+    <AssemblyName>MahrGaugePlugin</AssemblyName>
+    <Version>0.7.0</Version>
+    <RegisterForComInterop>false</RegisterForComInterop>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="UIAutomationClient" />
+    <Reference Include="UIAutomationTypes" />
+    <Reference Include="WindowsBase" />
+    <!--
+      PolyWorks interop assemblies, copied from the PolyWorks MS 2026 IR6 plugins folder, referenced
+      exactly like the CSharpCommands sample. They are already in every PolyWorks plugins folder, so
+      they are copied next to the build output only so TlbExp can load them, and are not shipped.
+    -->
+    <Reference Include="Interop.IMPluginLib">
+      <HintPath>..\..\lib\Interop.IMPluginLib.dll</HintPath>
+      <Private>true</Private>
+      <EmbedInteropTypes>false</EmbedInteropTypes>
+    </Reference>
+    <Reference Include="Interop.IMInspectLib">
+      <HintPath>..\..\lib\Interop.IMInspectLib.dll</HintPath>
+      <Private>true</Private>
+      <EmbedInteropTypes>false</EmbedInteropTypes>
+    </Reference>
+  </ItemGroup>
+  <!--
+    The core sources are compiled into this DLL (not referenced as a second DLL): PolyWorks loads the
+    plug-in through its embedded manifest, and the CLR would not look for a second assembly in the
+    plugins folder.
+  -->
+  <ItemGroup>
+    <Compile Include="..\MahrGauge.Core\**\*.cs" Exclude="..\MahrGauge.Core\obj\**;..\MahrGauge.Core\bin\**" LinkBase="Core" />
+  </ItemGroup>
+
+  <Import Project="$(MSBuildThisFileDirectory)Build\RegFreePolyWorksPlugin.targets"
+          Condition="'$(OS)' == 'Windows_NT' And '$(MSBuildRuntimeType)' == 'Full'" />
+</Project>

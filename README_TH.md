@@ -73,3 +73,7 @@ tests/                      ชุดทดสอบตามข้อ 7 (รั
 ```
 
 เธรดหน้าจอ เธรดเฝ้าโฟลเดอร์ และเธรดสั่ง Inspector แยกจากกัน หน้าจอและปุ่มหยุดจึงยังตอบสนองได้ระหว่างที่ Inspector ทำงาน
+
+## ปลั๊กอินเครื่องวัด Mahr
+
+ปลั๊กอิน "Mahr MarCom Gauge" สำหรับรับค่าจาก caliper/เครื่องวัด Mahr (ผ่าน MarCom) เข้า PolyWorks|Inspector อยู่ใน [mahr_plugin/](mahr_plugin/README_TH.md)

@@ -1,0 +1,110 @@
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+	<UsingTask
+	  TaskName="ResourceEmbedTypeLib"
+	  TaskFactory="RoslynCodeTaskFactory"
+	  AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll" >
+		<ParameterGroup>
+			<DllPath ParameterType="System.String" Output="false" />
+			<TlbPath ParameterType="System.String" Output="false" />
+		</ParameterGroup>
+		<Task>
+			<Using Namespace="System"/>
+			<Using Namespace="System.IO"/>
+			<Using Namespace="System.Runtime.InteropServices"/>
+            <Using Namespace="Microsoft.Build.Framework"/>
+            <Using Namespace="Microsoft.Build.Utilities"/>
+			<Code Type="Class" Language="cs">
+				<![CDATA[  
+using System;
+using System.IO;
+using System.Runtime.InteropServices;                
+using Microsoft.Build.Framework;
+using Microsoft.Build.Utilities;
+
+public class ResourceEmbedTypeLib : Task
+{
+    [Required]
+    public string DllPath { get; set; }
+
+    [Required]
+    public string TlbPath { get; set; }
+
+    public override bool Execute()
+    {
+        try
+        {
+            NativeResourceUpdater.EmbedTypeLib(DllPath, TlbPath);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.LogErrorFromException(ex, true);
+            return false;
+        }
+    }
+
+    private static class NativeResourceUpdater
+    {
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern IntPtr BeginUpdateResource( string pFileName, bool bDeleteExistingResources);
+    
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern bool UpdateResource( IntPtr hUpdate, string lpType, IntPtr lpName, ushort wLanguage, byte[] lpData, uint cbData);
+    
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool EndUpdateResource( IntPtr hUpdate, bool fDiscard);
+    
+        public static void EmbedTypeLib(string dllPath_, string tlbPath_)
+        {
+            byte[] data = File.ReadAllBytes(tlbPath_);
+           
+            if (!File.Exists(dllPath_))
+            {
+                throw new FileNotFoundException($"DLL not found: {dllPath_}");
+            }
+
+            if (!File.Exists(tlbPath_))
+            {
+                throw new FileNotFoundException($"TLB not found: {tlbPath_}");
+            }
+            
+            IntPtr hUpdate = BeginUpdateResource(dllPath_, false);
+            if (hUpdate == IntPtr.Zero)
+            {
+                throw new System.ComponentModel.Win32Exception( Marshal.GetLastWin32Error(), "BeginUpdateResource failed");
+            }
+            
+            bool success = UpdateResource( hUpdate, "TYPELIB", new IntPtr(1), 0, data, (uint)data.Length);
+            if (!success)
+            {
+                int error = Marshal.GetLastWin32Error();
+                EndUpdateResource(hUpdate, true);
+    
+                throw new System.ComponentModel.Win32Exception( error, "UpdateResource failed");
+            }
+    
+            success = EndUpdateResource(hUpdate, false);
+            if (!success)
+            {
+                throw new System.ComponentModel.Win32Exception( Marshal.GetLastWin32Error(), "EndUpdateResource failed");
+            }
+        }
+    }
+}
+]]>
+			</Code>
+		</Task>
+	</UsingTask>
+</Project>
+
+
+
+
+
+
+
+
+
+
+
+

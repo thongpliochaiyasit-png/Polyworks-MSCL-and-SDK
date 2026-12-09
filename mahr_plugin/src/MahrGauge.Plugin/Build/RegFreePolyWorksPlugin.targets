@@ -1,0 +1,81 @@
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- Steps to make a registration-free COM dll with typelib embedded
+
+    Execution order:
+    [Build]
+      GenerateTlbFile
+       InitTlbProperties
+      EmbedTlbFile
+      GenerateRegFreeComManifest
+       InitRegFreeComManifestProperties
+      EmbedRegFreeComManifest
+  -->
+
+  <Import Project="$(MSBuildThisFileDirectory)\GetWindowsSDKPaths.targets" 
+      Condition="Exists('$(MSBuildThisFileDirectory)\GetWindowsSDKPaths.targets')" />
+  <Import Project="$(MSBuildThisFileDirectory)\ResourceEmbedTypeLib.targets" 
+      Condition="Exists('$(MSBuildThisFileDirectory)\ResourceEmbedTypeLib.targets')" />
+      
+  <!-- Initialize type library properties -->
+  <Target Name="InitTlbProperties">
+    <PropertyGroup>
+      <_TypeLibPath>$(MSBuildProjectDirectory)\$(IntermediateOutputPath)$(TargetName).tlb</_TypeLibPath>
+      <_TlbExpTool>$(TargetFrameworkSDKToolsDirectory)$(PlatformTarget)\TlbExp.exe</_TlbExpTool>      
+    </PropertyGroup>
+    <Error Condition="!Exists('$(_TlbExpTool)')" Text="TlbExp.exe not found at '$(_TlbExpTool)'." /> 
+  </Target>
+  
+  <!-- Initialize registration-free COM properties -->
+  <Target Name="InitRegFreeComManifestProperties">
+    <Error Condition="!Exists('$(MSBuildThisFileDirectory)\GetWindowsSDKPaths.targets')" Text="Missing targets file '$(MSBuildThisFileDirectory)\GetWindowsSDKPaths.targets'." /> 
+    <GetWindowsSDKPaths>
+        <Output TaskParameter="SdkBinPath" ItemName="WindowsSDKBinPath" />
+    </GetWindowsSDKPaths>
+    <PropertyGroup>
+      <_ManifestPath>$(MSBuildProjectDirectory)\$(IntermediateOutputPath)$(TargetName).dll.manifest</_ManifestPath>
+      <_MtTool>@(WindowsSDKBinPath)\mt.exe</_MtTool>    
+    </PropertyGroup> 
+    <Error Condition="!Exists('$(_MtTool)')" Text="Mt.exe not found at '$(_MtTool)'." /> 
+  </Target>
+  
+  <!-- Generate type library file -->
+  <Target Name="GenerateTlbFile" 
+      AfterTargets="Build"
+      DependsOnTargets="InitTlbProperties" >
+    <Message Importance="high" Text="Generating $(_TypeLibPath)" />  
+    <Error Condition="!Exists('$(TargetPath)')" Text="Dll not found at '$(TargetPath)'." />    
+    <Delete Files="$(_TypeLibPath)" Condition="Exists('$(_TypeLibPath)')" />
+    <Exec Command='&quot;$(_TlbExpTool)&quot; &quot;$(TargetPath)&quot; /out:&quot;$(_TypeLibPath)&quot;' />
+  </Target>
+
+  <!-- Embedding the type library file into the DLL --> 
+  <Target Name="EmbedTlbFile" 
+      AfterTargets="GenerateTlbFile" > 
+    <Error Condition="!Exists('$(MSBuildThisFileDirectory)\ResourceEmbedTypeLib.targets')" Text="Missing targets file '$(MSBuildThisFileDirectory)\ResourceEmbedTypeLib.targets'." /> 
+    <Error Condition="!Exists('$(_TypeLibPath)')" Text="Typelid not found at '$(_TypeLibPath)'." /> 
+    <Error Condition="!Exists('$(TargetPath)')" Text="Dll not found at '$(TargetPath)'." /> 
+    <Message Importance="high" Text="Embedding $(_TypeLibPath) into $(TargetFileName)" />  
+    <ResourceEmbedTypeLib DllPath="$(TargetPath)" TlbPath="$(_TypeLibPath)" />
+  </Target>
+  
+  <!-- Generate manifest file for registration-free COM -->
+  <Target Name="GenerateRegFreeComManifest" 
+      AfterTargets="EmbedTlbFile"
+      DependsOnTargets="InitRegFreeComManifestProperties" >
+    <Error Condition="!Exists('$(TargetPath)')" Text="Dll not found at '$(TargetPath)'." />     
+    <Message Importance="high" Text="Generating $(_ManifestPath)" />      
+    <Exec Command='"$(_MtTool)" -managedassemblyname:"$(TargetPath)" -nodependency -out:"$(_ManifestPath)"' />
+  </Target>
+
+  <!-- Embedding the manifest file into the DLL -->
+  <Target Name="EmbedRegFreeComManifest"
+      AfterTargets="GenerateRegFreeComManifest" >
+    <Error Condition="!Exists('$(_ManifestPath)')" Text="Manifest not found at '$(_ManifestPath)'." />  
+    <Error Condition="!Exists('$(TargetPath)')" Text="Dll not found at '$(TargetPath)'." />        
+    <Message Importance="high" Text="Embedding $(_ManifestPath) into $(TargetFileName)" />    
+    <Exec
+        WorkingDirectory="$(TargetDir)"
+        Command='"$(_MtTool)" -manifest "$(_ManifestPath)" -outputresource:"$(TargetPath)";#2' />
+  </Target>
+  
+</Project>

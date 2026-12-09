@@ -1,0 +1,114 @@
+name: Mahr gauge plug-in
+
+on:
+  push:
+    paths: ["mahr_plugin/**", "tools/mahr_serial_probe.py", ".github/workflows/mahr-plugin.yml"]
+  pull_request:
+    paths: ["mahr_plugin/**", "tools/mahr_serial_probe.py", ".github/workflows/mahr-plugin.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - uses: microsoft/setup-msbuild@v2
+      - name: Test core
+        run: dotnet test mahr_plugin/tests/MahrGauge.Core.Tests -c Release
+      # Visual Studio MSBuild runs the sample's RegFreePolyWorksPlugin.targets:
+      # TlbExp -> embed type library -> mt.exe manifest -> embed manifest.
+      # TlbExp references PolyWorks' IMPluginLib type library by registration (as on a PC with PolyWorks
+      # installed); without it the coclass would not list IIMPlugin. IIMPlugin.tlb comes from
+      # PolyWorks MS 2026 goodies\PolyWorksSDK\include\PolyWorksSDK\COM.
+      - name: Register PolyWorks IMPluginLib type library
+        shell: pwsh
+        run: |
+          Add-Type -TypeDefinition @"
+          using System; using System.Runtime.InteropServices; using System.Runtime.InteropServices.ComTypes;
+          public static class TlbReg {
+            [DllImport("oleaut32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
+            public static extern void LoadTypeLibEx(string file, int kind, out ITypeLib lib);
+          }
+          "@
+          $tlb = (Resolve-Path mahr_plugin/lib/IIMPlugin.tlb).Path
+          $lib = $null
+          [TlbReg]::LoadTypeLibEx($tlb, 1, [ref]$lib)
+          reg query "HKCR\TypeLib\{F0CFAFA1-0FAD-11D8-93DA-00B0D0224D3A}" /s
+      - name: Build registration-free plug-in
+        run: msbuild mahr_plugin/src/MahrGauge.Plugin/MahrGauge.Plugin.csproj /restore /p:Configuration=Release /v:m
+      - name: Check embedded type library and COM manifest
+        shell: pwsh
+        run: |
+          $dll = "mahr_plugin/src/MahrGauge.Plugin/bin/Release/MahrGaugePlugin.dll"
+          $man = Get-ChildItem -Recurse mahr_plugin/src/MahrGauge.Plugin/obj -Filter MahrGaugePlugin.dll.manifest | Select-Object -First 1
+          if (-not $man) { throw "COM manifest was not generated" }
+          Get-Content $man.FullName
+          if (-not (Select-String -Path $man.FullName -Pattern "6B1E0C4A-3D52-4F7B-9A2E-5C8D7F01A3B9" -Quiet)) { throw "Plug-in CLSID missing from manifest" }
+          $bytes = [IO.File]::ReadAllBytes($dll)
+          $text = [Text.Encoding]::Unicode.GetString($bytes)
+          if ($text.IndexOf("TYPELIB") -lt 0) { throw "TYPELIB resource not found in DLL" }
+          Write-Host "OK: manifest and TYPELIB resource present"
+      # PolyWorks finds the plug-in through the embedded type library: the coclass must list IIMPlugin.
+      - name: Check plug-in coclass in type library
+        shell: pwsh
+        run: |
+          $src = @"
+          using System; using System.Runtime.InteropServices; using System.Runtime.InteropServices.ComTypes;
+          public static class TlbCheck {
+            [DllImport("oleaut32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
+            static extern void LoadTypeLibEx(string file, int kind, out ITypeLib lib);
+            public static string Run(string file) {
+              ITypeLib lib; LoadTypeLibEx(file, 2, out lib);
+              var plugin = new Guid("f0cfafb2-0fad-11d8-93da-00b0d0224d3a");
+              var cls = new Guid("6B1E0C4A-3D52-4F7B-9A2E-5C8D7F01A3B9");
+              string log = "";
+              for (int i = 0; i < lib.GetTypeInfoCount(); i++) {
+                ITypeInfo ti; lib.GetTypeInfo(i, out ti);
+                IntPtr pa; ti.GetTypeAttr(out pa);
+                var a = (TYPEATTR)Marshal.PtrToStructure(pa, typeof(TYPEATTR));
+                string name, doc, hf; int hc; ti.GetDocumentation(-1, out name, out doc, out hc, out hf);
+                log += a.typekind + " " + name + " " + a.guid + "\n";
+                if (a.typekind == TYPEKIND.TKIND_COCLASS && a.guid == cls) {
+                  for (int k = 0; k < a.cImplTypes; k++) {
+                    int href; ti.GetRefTypeOfImplType(k, out href);
+                    ITypeInfo it;
+                    try { ti.GetRefTypeInfo(href, out it); }
+                    catch (Exception ex) { log += "  implements <unresolved: " + ex.Message + ">\n"; continue; }
+                    ITypeLib owner; int idx; it.GetContainingTypeLib(out owner, out idx);
+                    string ownerName, d2, h2; int c2; owner.GetDocumentation(-1, out ownerName, out d2, out c2, out h2);
+                    log += "  (from type library " + ownerName + ")\n";
+                    IntPtr pb; it.GetTypeAttr(out pb);
+                    var b = (TYPEATTR)Marshal.PtrToStructure(pb, typeof(TYPEATTR));
+                    it.ReleaseTypeAttr(pb);
+                    log += "  implements " + b.guid + "\n";
+                    if (b.guid == plugin) { ti.ReleaseTypeAttr(pa); return log + "OK"; }
+                  }
+                }
+                ti.ReleaseTypeAttr(pa);
+              }
+              return log + "FAIL";
+            }
+          }
+          "@
+          Add-Type -TypeDefinition $src
+          $dll = (Resolve-Path "mahr_plugin/src/MahrGauge.Plugin/bin/Release/MahrGaugePlugin.dll").Path
+          $r = [TlbCheck]::Run($dll)
+          Write-Host $r
+          if (-not $r.EndsWith("OK")) { throw "Plug-in coclass does not implement IIMPlugin in the embedded type library" }
+      - name: Package
+        shell: pwsh
+        run: |
+          $out = "package/MahrGaugePlugin"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item mahr_plugin/src/MahrGauge.Plugin/bin/Release/MahrGaugePlugin.dll $out
+          Copy-Item mahr_plugin/install/*.bat $out
+          Copy-Item mahr_plugin/macros/*.pwmacro $out
+          Copy-Item mahr_plugin/README_TH.md $out
+          Copy-Item tools/mahr_serial_probe.py $out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MahrGaugePlugin
+          path: package/MahrGaugePlugin
