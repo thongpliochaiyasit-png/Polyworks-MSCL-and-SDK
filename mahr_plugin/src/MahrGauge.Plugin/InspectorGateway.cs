@@ -1,6 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
-using MahrGauge.Plugin.Interop;
+using IMInspectLib;
 
 namespace MahrGauge.Plugin
 {
@@ -20,17 +20,21 @@ namespace MahrGauge.Plugin
             IIMCommandCenter cc = null;
             try
             {
-                if (_inspect.ProjectGetCurrent(out project) != HResult.S_OK || project == null)
+                _inspect.ProjectGetCurrent(out project);
+                if (project == null)
                     return "No current Inspector project.";
-                if (project.CommandCenterCreate(out cc) != HResult.S_OK || cc == null)
+                project.CommandCenterCreate(out cc);
+                if (cc == null)
                     return "Could not create a command center.";
-                if (cc.CommandExecute(command, out int ret) != HResult.S_OK)
-                    return "CommandExecute failed: " + command;
-                cc.ReturnValueIsSuccess(ret, out int ok);
-                if (ok == 1)
+                int ret = cc.CommandExecute(command);
+                if (cc.ReturnValueIsSuccess(ret) == 1)
                     return null;
-                cc.ReturnValueGetAsString(ret, out string text);
+                string text = cc.ReturnValueGetAsString(ret);
                 return string.IsNullOrEmpty(text) ? "Command failed (code " + ret + "): " + command : text;
+            }
+            catch (COMException ex)
+            {
+                return "COM error 0x" + ex.ErrorCode.ToString("X8") + ": " + command;
             }
             finally
             {

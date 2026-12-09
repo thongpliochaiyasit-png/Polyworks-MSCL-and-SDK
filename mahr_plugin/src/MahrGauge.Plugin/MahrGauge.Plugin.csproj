@@ -18,7 +18,7 @@
     <Prefer32Bit>false</Prefer32Bit>
     <RootNamespace>MahrGauge.Plugin</RootNamespace>
     <AssemblyName>MahrGaugePlugin</AssemblyName>
-    <Version>0.3.2</Version>
+    <Version>0.4.0</Version>
     <RegisterForComInterop>false</RegisterForComInterop>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
@@ -29,6 +29,21 @@
   <ItemGroup>
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />
+    <!--
+      PolyWorks interop assemblies, copied from the PolyWorks MS 2026 IR6 plugins folder, referenced
+      exactly like the CSharpCommands sample. They are already in every PolyWorks plugins folder, so
+      they are not copied to the output (Private=false) and are not shipped with the plug-in.
+    -->
+    <Reference Include="Interop.IMPluginLib">
+      <HintPath>..\..\lib\Interop.IMPluginLib.dll</HintPath>
+      <Private>false</Private>
+      <EmbedInteropTypes>false</EmbedInteropTypes>
+    </Reference>
+    <Reference Include="Interop.IMInspectLib">
+      <HintPath>..\..\lib\Interop.IMInspectLib.dll</HintPath>
+      <Private>false</Private>
+      <EmbedInteropTypes>false</EmbedInteropTypes>
+    </Reference>
   </ItemGroup>
   <!--
     The core sources are compiled into this DLL (not referenced as a second DLL): PolyWorks loads the

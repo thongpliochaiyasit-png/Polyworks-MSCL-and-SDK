@@ -57,7 +57,12 @@ jobs:
                 if (a.typekind == TYPEKIND.TKIND_COCLASS && a.guid == cls) {
                   for (int k = 0; k < a.cImplTypes; k++) {
                     int href; ti.GetRefTypeOfImplType(k, out href);
-                    ITypeInfo it; ti.GetRefTypeInfo(href, out it);
+                    ITypeInfo it;
+                    try { ti.GetRefTypeInfo(href, out it); }
+                    catch (Exception ex) { log += "  implements <unresolved: " + ex.Message + ">\n"; continue; }
+                    ITypeLib owner; int idx; it.GetContainingTypeLib(out owner, out idx);
+                    string ownerName, d2, h2; int c2; owner.GetDocumentation(-1, out ownerName, out d2, out c2, out h2);
+                    log += "  (from type library " + ownerName + ")\n";
                     IntPtr pb; it.GetTypeAttr(out pb);
                     var b = (TYPEATTR)Marshal.PtrToStructure(pb, typeof(TYPEATTR));
                     it.ReleaseTypeAttr(pb);

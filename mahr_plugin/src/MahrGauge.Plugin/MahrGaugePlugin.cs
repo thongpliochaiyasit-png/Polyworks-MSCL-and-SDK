@@ -5,7 +5,8 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using MahrGauge.Core;
 using MahrGauge.Plugin.Commands;
-using MahrGauge.Plugin.Interop;
+using IIMInspect = IMInspectLib.IIMInspect;
+using IMPluginLib;
 
 namespace MahrGauge.Plugin
 {
@@ -22,7 +23,8 @@ namespace MahrGauge.Plugin
     {
         public const string ClassGuid = "6B1E0C4A-3D52-4F7B-9A2E-5C8D7F01A3B9";
         public const string ProgIdText = "MahrGauge.PolyWorksPlugin";
-        public const string PluginName = "Mahr MarCom Gauge";        // first 31 chars are the plug-in's unique ID
+        public const string PluginName = "Mahr MarCom Gauge";
+        public const string Version = "0.4.0";        // first 31 chars are the plug-in's unique ID
         public const string MenuPath = "Mahr Gauge\\Mahr Gauge Panel...";   // own top-level menu, as in the CSharpCommands sample
 
         private readonly List<PluginCommand> _commands;
@@ -41,6 +43,7 @@ namespace MahrGauge.Plugin
             Hub = new GaugeHub();
             Hub.Log += (s, m) => Log.Write(m);
             Hub.ReadingReceived += OnReading;
+            Log.Write("Created " + PluginName + " " + Version + " (" + typeof(MahrGaugePlugin).Assembly.Location + ")");
             _commands = new List<PluginCommand>
             {
                 new ConnectCommand(this),
@@ -60,35 +63,33 @@ namespace MahrGauge.Plugin
 
         // ------------------------------------------------------------------ IIMPlugin
 
-        public int PlgNameGet(out string name)
+        public string PlgNameGet() => PluginName;
+
+        // Obsolete since PolyWorks 2022 IR3 (no longer called), kept for the interface.
+        public void PlgVersionGet(ref int major, ref int minor, ref int dot)
         {
-            name = PluginName;
-            return HResult.S_OK;
+            major = 0; minor = 4; dot = 0;
         }
 
-        public int PlgVersionGet(ref int major, ref int minor, ref int dot)
+        public int Load(IIMHost host)
         {
-            major = 0; minor = 3; dot = 2;
-            return HResult.S_OK;
-        }
-
-        public int Load(IIMHost host, out int returnVal)
-        {
-            returnVal = 0;
             try
             {
+                if (host == null)
+                    return 0;
                 // Only PolyWorks|Inspector: the plug-in needs IIMInspect to run MSCL.
                 if (!(host is IIMInspect inspect))
                 {
                     Log.Write("Load: host is not PolyWorks|Inspector, plug-in not loaded.");
-                    return HResult.S_OK;
+                    Marshal.ReleaseComObject(host);
+                    return 0;
                 }
                 _host = host;
                 _inspector = new InspectorGateway(inspect);
-                host.HostNameGet(out string hostName);
+                string hostName = host.HostNameGet();
                 int ma = 0, mi = 0, dot = 0;
                 host.HostVersionGet(ref ma, ref mi, ref dot);
-                Log.Write($"Load: {PluginName} 0.3.2 in {hostName} {ma}.{mi}.{dot}");
+                Log.Write($"Load: {PluginName} {Version} in {hostName} {ma}.{mi}.{dot}");
 
                 // Hidden control on the PolyWorks UI thread: gauge events arrive on serial/timer threads
                 // and are marshalled here before any MSCL is executed.
@@ -97,16 +98,16 @@ namespace MahrGauge.Plugin
                 IntPtr unused = _dispatcher.Handle;
 
                 ReloadSettings(connect: true);
-                returnVal = 1;
+                return 1;
             }
             catch (Exception ex)
             {
                 Log.Write("Load failed: " + ex);
+                return 0;
             }
-            return HResult.S_OK;
         }
 
-        public int Unload(out int returnVal)
+        public int Unload()
         {
             try
             {
@@ -126,33 +127,26 @@ namespace MahrGauge.Plugin
             {
                 Log.Write("Unload: " + ex.Message);
             }
-            returnVal = 1;
-            return HResult.S_OK;
+            return 1;
         }
 
         // ------------------------------------------------------------------ IIMCommandEnum
 
-        public int CmdsGetNb(out int count)
-        {
-            count = _commands.Count;
-            return HResult.S_OK;
-        }
+        public int CmdsGetNb() => _commands.Count;
 
-        public int CmdGet(int number, out IIMCommand command)
+        public void CmdGet(int number, out IIMCommand command)
         {
             int i = _cmdIndexer.ToIndex(number, _commands.Count);
             command = i >= 0 ? _commands[i] : null;
-            return command != null ? HResult.S_OK : HResult.S_FALSE;
         }
 
         // ------------------------------------------------------------------ IIMUnitsUser
 
-        public int UnitsScalingFactorSet(double scalingFactor)
+        public void UnitsScalingFactorSet(double scalingFactor)
         {
             if (scalingFactor > 0 && !double.IsInfinity(scalingFactor))
                 _unitsFactor = scalingFactor;
             Log.Write("Units factor (mm -> project units): " + _unitsFactor.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
-            return HResult.S_OK;
         }
 
         // ------------------------------------------------------------------ used by commands and panel

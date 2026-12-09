@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
 using MahrGauge.Core;
-using MahrGauge.Plugin.Interop;
+using IMPluginLib;
 
 namespace MahrGauge.Plugin.Commands
 {

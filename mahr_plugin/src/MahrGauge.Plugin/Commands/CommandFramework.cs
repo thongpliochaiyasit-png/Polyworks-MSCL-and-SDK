@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
-using MahrGauge.Plugin.Interop;
+using IMPluginLib;
 
 namespace MahrGauge.Plugin.Commands
 {
@@ -41,30 +41,28 @@ namespace MahrGauge.Plugin.Commands
         public static ParamSpec Out(string desc, EParameterType type, string possible = null) =>
             new ParamSpec(desc, type, EParameterDirection.E_PARAM_DIR_OUT, possible, null);
 
-        public int ParamDescGet(out string desc) { desc = Desc; return HResult.S_OK; }
-        public int ParamPossibleValuesGet(out string possibleValues) { possibleValues = Possible; return HResult.S_OK; }
-        public int ParamDirGet(out EParameterDirection dir) { dir = Dir; return HResult.S_OK; }
-        public int ParamTypeGet(out EParameterType type) { type = Type; return HResult.S_OK; }
+        public string ParamDescGet() => Desc;
+        public string ParamPossibleValuesGet() => Possible;
+        public EParameterDirection ParamDirGet() => Dir;
+        public EParameterType ParamTypeGet() => Type;
 
-        public int ParamDefaultDoubleValueGet(out double defaultValue, out int returnVal)
+        // Return 1 when the parameter has a default value of that type, 0 otherwise.
+        public int ParamDefaultDoubleValueGet(out double defaultValue)
         {
-            defaultValue = 0; returnVal = 0;
-            if (!(_default is double d)) return HResult.S_OK;
-            defaultValue = d; returnVal = 1; return HResult.S_OK;
+            defaultValue = _default is double d ? d : 0;
+            return _default is double ? 1 : 0;
         }
 
-        public int ParamDefaultIntValueGet(out int defaultValue, out int returnVal)
+        public int ParamDefaultIntValueGet(out int defaultValue)
         {
-            defaultValue = 0; returnVal = 0;
-            if (!(_default is int i)) return HResult.S_OK;
-            defaultValue = i; returnVal = 1; return HResult.S_OK;
+            defaultValue = _default is int i ? i : 0;
+            return _default is int ? 1 : 0;
         }
 
-        public int ParamDefaultStringValueGet(out string defaultValue, out int returnVal)
+        public int ParamDefaultStringValueGet(out string defaultValue)
         {
-            defaultValue = string.Empty; returnVal = 0;
-            if (!(_default is string s)) return HResult.S_OK;
-            defaultValue = s; returnVal = 1; return HResult.S_OK;
+            defaultValue = _default as string ?? string.Empty;
+            return _default is string ? 1 : 0;
         }
     }
 
@@ -76,13 +74,12 @@ namespace MahrGauge.Plugin.Commands
 
         public ParamEnum(IList<ParamSpec> parameters) { _params = parameters; }
 
-        public int ParamsGetNb(out int count) { count = _params.Count; return HResult.S_OK; }
+        public int ParamsGetNb() => _params.Count;
 
-        public int ParamGet(int number, out IIMCommandParameter parameter)
+        public void ParamGet(int number, out IIMCommandParameter parameter)
         {
             int i = _indexer.ToIndex(number, _params.Count);
             parameter = i >= 0 ? _params[i] : null;
-            return parameter != null ? HResult.S_OK : HResult.S_FALSE;
         }
     }
 
@@ -98,8 +95,8 @@ namespace MahrGauge.Plugin.Commands
         public CommandArgs(IIMCommandArgumentEnum args)
         {
             _args = args;
-            if (args == null || args.ArgsGetNb(out _count) != HResult.S_OK)
-                _count = 0;
+            try { _count = args?.ArgsGetNb() ?? 0; }
+            catch (COMException) { _count = 0; }
         }
 
         public int Count => _count;
@@ -108,7 +105,12 @@ namespace MahrGauge.Plugin.Commands
         {
             if (_args == null || position < 0 || position >= _count)
                 return null;
-            return _args.ArgGet(position, out IIMCommandArgument a) == HResult.S_OK ? a : null;
+            try
+            {
+                _args.ArgGet(position, out IIMCommandArgument a);
+                return a;
+            }
+            catch (COMException) { return null; }
         }
 
         public bool Has(int position) => Get(position) != null;
@@ -117,24 +119,25 @@ namespace MahrGauge.Plugin.Commands
         {
             IIMCommandArgument a = Get(position);
             if (a == null) return fallback;
-            return a.ArgValueGetAsString(1, out string v, out int ok) == HResult.S_OK && ok == 1 ? v : fallback;
+            return a.ArgValueGetAsString(1, out string v) == 1 ? v : fallback;
         }
 
         public int GetInt(int position, int fallback)
         {
             IIMCommandArgument a = Get(position);
             if (a == null) return fallback;
-            return a.ArgValueGetAsInt(1, out int v, out int ok) == HResult.S_OK && ok == 1 ? v : fallback;
+            return a.ArgValueGetAsInt(1, out int v) == 1 ? v : fallback;
         }
 
         public IList<string> GetStrings(int position)
         {
             var list = new List<string>();
             IIMCommandArgument a = Get(position);
-            if (a == null || a.ArgValuesGetNb(out int n) != HResult.S_OK)
+            if (a == null)
                 return list;
+            int n = a.ArgValuesGetNb();
             for (int i = 1; i <= n; i++)
-                if (a.ArgValueGetAsString(i, out string v, out int ok) == HResult.S_OK && ok == 1)
+                if (a.ArgValueGetAsString(i, out string v) == 1)
                     list.Add(v);
             return list;
         }
@@ -142,13 +145,13 @@ namespace MahrGauge.Plugin.Commands
         public bool SetDouble(int position, double value)
         {
             IIMCommandArgument a = Get(position);
-            return a != null && a.ArgValueSetFromDouble(1, value, out int ok) == HResult.S_OK && ok == 1;
+            return a != null && a.ArgValueSetFromDouble(1, value) == 1;
         }
 
         public bool SetString(int position, string value)
         {
             IIMCommandArgument a = Get(position);
-            return a != null && a.ArgValueSetFromString(1, value ?? string.Empty, out int ok) == HResult.S_OK && ok == 1;
+            return a != null && a.ArgValueSetFromString(1, value ?? string.Empty) == 1;
         }
     }
 
@@ -182,42 +185,28 @@ namespace MahrGauge.Plugin.Commands
             }
         }
 
-        public int CmdNameGet(out string name) { name = Name; return HResult.S_OK; }
-        public int CmdDescGet(out string desc) { desc = Description; return HResult.S_OK; }
-        public int MenuLocationGet(out string menuPath) { menuPath = MenuPath; return HResult.S_OK; }
-        public int MenuDescGet(out string menuDesc) { menuDesc = Description; return HResult.S_OK; }
-        public int CmdNoteGet(out string note) { note = Note; return HResult.S_OK; }
-        public int CmdDeprecatedNamesGet(IntPtr names) => HResult.S_OK;
+        public string CmdNameGet() => Name;
+        public string CmdDescGet() => Description;
+        public string MenuLocationGet() => MenuPath;
+        public string MenuDescGet() => Description;
+        public string CmdNoteGet() => Note;
+        public void CmdDeprecatedNamesGet(ref Array names) { }   // no deprecated names
 
-        public int CmdIsObsolete(out bool isObsolete, out string supersedingCmd)
+        public void CmdIsObsolete(out bool isObsolete, out string supersedingCmd)
         {
             isObsolete = false;
             supersedingCmd = string.Empty;
-            return HResult.S_OK;
         }
 
-        public int Execute(out int returnVal)
-        {
-            returnVal = SafeRun(null) == ECommandReturnCodes.E_CMD_SUCCEEDED ? 1 : 0;
-            return HResult.S_OK;
-        }
+        public int Execute() => SafeRun(null) == ECommandReturnCodes.E_CMD_SUCCEEDED ? 1 : 0;
 
-        public int Execute2(IIMCommandArgumentEnum args, out ECommandReturnCodes returnCode)
-        {
-            returnCode = SafeRun(args);
-            return HResult.S_OK;
-        }
+        public ECommandReturnCodes Execute2(IIMCommandArgumentEnum args) => SafeRun(args);
 
-        public virtual int ArgsTest(IIMCommandArgumentEnum args, out ECommandReturnCodes returnCode)
-        {
-            returnCode = ECommandReturnCodes.E_CMD_SUCCEEDED;
-            return HResult.S_OK;
-        }
+        public virtual ECommandReturnCodes ArgsTest(IIMCommandArgumentEnum args) => ECommandReturnCodes.E_CMD_SUCCEEDED;
 
-        public int ParamsGet(out IIMCommandParameterEnum parameters)
+        public void ParamsGet(out IIMCommandParameterEnum parameters)
         {
             parameters = Parameters.Count > 0 ? new ParamEnum(Parameters) : null;
-            return HResult.S_OK;
         }
     }
 }
