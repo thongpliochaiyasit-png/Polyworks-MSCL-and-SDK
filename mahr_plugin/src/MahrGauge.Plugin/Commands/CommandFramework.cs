@@ -6,25 +6,12 @@ using MahrGauge.Plugin.Interop;
 namespace MahrGauge.Plugin.Commands
 {
     /// <summary>
-    /// PolyWorks enumerations (IIMCommandEnum::CmdGet, IIMCommandParameterEnum::ParamGet) take a "number"
-    /// whose base (0 or 1) the reference guide does not state. The host normally asks for items in order,
-    /// so the first request tells us: 0 means 0-based, anything else 1-based.
+    /// Enumerations are 0-based: the PolyWorks CSharpCommands sample (2026) uses
+    /// CmdGet(0..n-1), ParamGet(0..n-1) and ArgGet(0..n-1); value indexes inside an argument start at 1.
     /// </summary>
     internal sealed class EnumIndexer
     {
-        private int _base = -1;
-
-        public int ToIndex(int number, int count)
-        {
-            if (number == 0)
-                _base = 0;
-            else if (_base < 0)
-                _base = 1;
-            if (number == count && count > 0)   // only valid when 1-based
-                _base = 1;
-            int i = number - _base;
-            return i >= 0 && i < count ? i : -1;
-        }
+        public int ToIndex(int number, int count) => number >= 0 && number < count ? number : -1;
     }
 
     /// <summary>One parameter of a plug-in MSCL command (shown in the Command Reference of Inspector).</summary>
@@ -62,21 +49,21 @@ namespace MahrGauge.Plugin.Commands
         public int ParamDefaultDoubleValueGet(out double defaultValue, out int returnVal)
         {
             defaultValue = 0; returnVal = 0;
-            if (!(_default is double d)) return HResult.E_NOTIMPL;
+            if (!(_default is double d)) return HResult.S_OK;
             defaultValue = d; returnVal = 1; return HResult.S_OK;
         }
 
         public int ParamDefaultIntValueGet(out int defaultValue, out int returnVal)
         {
             defaultValue = 0; returnVal = 0;
-            if (!(_default is int i)) return HResult.E_NOTIMPL;
+            if (!(_default is int i)) return HResult.S_OK;
             defaultValue = i; returnVal = 1; return HResult.S_OK;
         }
 
         public int ParamDefaultStringValueGet(out string defaultValue, out int returnVal)
         {
-            defaultValue = null; returnVal = 0;
-            if (!(_default is string s)) return HResult.E_NOTIMPL;
+            defaultValue = string.Empty; returnVal = 0;
+            if (!(_default is string s)) return HResult.S_OK;
             defaultValue = s; returnVal = 1; return HResult.S_OK;
         }
     }
@@ -100,26 +87,19 @@ namespace MahrGauge.Plugin.Commands
     }
 
     /// <summary>
-    /// Reads the arguments PolyWorks passes to Execute2. Argument numbering is detected once per call
-    /// (0- or 1-based); value indexes are 1-based as documented ("1 if the argument is not an array").
+    /// Reads the arguments PolyWorks passes to Execute2. Arguments are numbered from 0;
+    /// value indexes are 1-based as documented ("1 if the argument is not an array").
     /// </summary>
     internal sealed class CommandArgs
     {
         private readonly IIMCommandArgumentEnum _args;
         private readonly int _count;
-        private readonly int _base;
 
         public CommandArgs(IIMCommandArgumentEnum args)
         {
             _args = args;
             if (args == null || args.ArgsGetNb(out _count) != HResult.S_OK)
                 _count = 0;
-            _base = 0;
-            if (_count > 0)
-            {
-                bool zeroOk = args.ArgGet(0, out IIMCommandArgument a0) == HResult.S_OK && a0 != null;
-                _base = zeroOk ? 0 : 1;
-            }
         }
 
         public int Count => _count;
@@ -128,7 +108,7 @@ namespace MahrGauge.Plugin.Commands
         {
             if (_args == null || position < 0 || position >= _count)
                 return null;
-            return _args.ArgGet(position + _base, out IIMCommandArgument a) == HResult.S_OK ? a : null;
+            return _args.ArgGet(position, out IIMCommandArgument a) == HResult.S_OK ? a : null;
         }
 
         public bool Has(int position) => Get(position) != null;

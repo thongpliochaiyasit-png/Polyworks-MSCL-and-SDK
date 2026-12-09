@@ -2,9 +2,9 @@ name: Mahr gauge plug-in
 
 on:
   push:
-    paths: ["mahr_plugin/**", ".github/workflows/mahr-plugin.yml"]
+    paths: ["mahr_plugin/**", "tools/mahr_serial_probe.py", ".github/workflows/mahr-plugin.yml"]
   pull_request:
-    paths: ["mahr_plugin/**", ".github/workflows/mahr-plugin.yml"]
+    paths: ["mahr_plugin/**", "tools/mahr_serial_probe.py", ".github/workflows/mahr-plugin.yml"]
   workflow_dispatch:
 
 jobs:
@@ -15,17 +15,31 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "8.0.x"
+      - uses: microsoft/setup-msbuild@v2
       - name: Test core
         run: dotnet test mahr_plugin/tests/MahrGauge.Core.Tests -c Release
-      - name: Build plug-in
-        run: dotnet build mahr_plugin/src/MahrGauge.Plugin -c Release
+      # Visual Studio MSBuild runs the sample's RegFreePolyWorksPlugin.targets:
+      # TlbExp -> embed type library -> mt.exe manifest -> embed manifest.
+      - name: Build registration-free plug-in
+        run: msbuild mahr_plugin/src/MahrGauge.Plugin/MahrGauge.Plugin.csproj /restore /p:Configuration=Release /v:m
+      - name: Check embedded type library and COM manifest
+        shell: pwsh
+        run: |
+          $dll = "mahr_plugin/src/MahrGauge.Plugin/bin/Release/MahrGauge.Plugin.dll"
+          $man = Get-ChildItem -Recurse mahr_plugin/src/MahrGauge.Plugin/obj -Filter MahrGauge.Plugin.dll.manifest | Select-Object -First 1
+          if (-not $man) { throw "COM manifest was not generated" }
+          Get-Content $man.FullName
+          if (-not (Select-String -Path $man.FullName -Pattern "6B1E0C4A-3D52-4F7B-9A2E-5C8D7F01A3B9" -Quiet)) { throw "Plug-in CLSID missing from manifest" }
+          $bytes = [IO.File]::ReadAllBytes($dll)
+          $text = [Text.Encoding]::Unicode.GetString($bytes)
+          if ($text.IndexOf("TYPELIB") -lt 0) { throw "TYPELIB resource not found in DLL" }
+          Write-Host "OK: manifest and TYPELIB resource present"
       - name: Package
         shell: pwsh
         run: |
           $out = "package/MahrGaugePlugin"
           New-Item -ItemType Directory -Force $out | Out-Null
-          Copy-Item mahr_plugin/src/MahrGauge.Plugin/bin/Release/net48/MahrGauge.Plugin.dll $out
-          Copy-Item mahr_plugin/src/MahrGauge.Plugin/bin/Release/net48/MahrGauge.Core.dll $out
+          Copy-Item mahr_plugin/src/MahrGauge.Plugin/bin/Release/MahrGauge.Plugin.dll $out
           Copy-Item mahr_plugin/install/*.bat $out
           Copy-Item mahr_plugin/macros/*.pwmacro $out
           Copy-Item mahr_plugin/README_TH.md $out

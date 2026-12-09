@@ -2,7 +2,7 @@
 
 ปลั๊กอินนี้รับค่าจากเครื่องมือวัด Mahr (เช่น MarCal 16EWRi ผ่าน i-Stick / i-RF) เข้า PolyWorks|Inspector โดยใช้งานแบบเดียวกับปลั๊กอิน Mitutoyo U-Wave คือขึ้นในรายการ Plug-ins ของ Workspace Manager ติ๊ก "Load at startup" ได้ มีคำสั่ง MSCL สำหรับใช้ใน macro และมีหน้าต่าง Panel สำหรับส่งค่าเข้า Object ที่เลือกอยู่
 
-> **สถานะ 0.1.0:** คอมไพล์และผ่านชุดทดสอบส่วนอ่านค่า (33 ข้อ) แล้ว แต่ **ยังไม่ได้ทดสอบใน PolyWorks จริง** ดู "สิ่งที่ยังต้องยืนยัน" ท้ายเอกสาร
+> **สถานะ 0.2.0:** สร้างเป็นปลั๊กอินแบบ registration-free COM ตามตัวอย่าง CSharpCommands ของ PolyWorks 2026 แล้ว คอมไพล์และผ่านชุดทดสอบส่วนอ่านค่า (33 ข้อ) แต่ **ยังไม่ได้ทดสอบใน PolyWorks จริง** ดู "สิ่งที่ยังต้องยืนยัน" ท้ายเอกสาร
 
 ## ทำไมไม่เหมือน U-Wave ทุกอย่าง
 
@@ -43,11 +43,14 @@ python mahr_serial_probe.py COM12
 
 ## 3. ติดตั้งปลั๊กอิน
 
-1. ดาวน์โหลดไฟล์ `MahrGaugePlugin` จาก GitHub Actions (artifact ของ workflow "Mahr gauge plug-in") หรือ build เองด้วย `dotnet build mahr_plugin\src\MahrGauge.Plugin -c Release`
+ตั้งแต่ PolyWorks 2026 IR5 ปลั๊กอิน .NET เป็นแบบ **registration-free COM** (ฝัง type library และ COM manifest ไว้ใน DLL) ปลั๊กอินนี้ build ด้วยไฟล์ `Build\RegFreePolyWorksPlugin.targets` ชุดเดียวกับตัวอย่าง CSharpCommands จึงติดตั้งได้ด้วยการคัดลอกไฟล์เดียว ไม่ต้องใช้ RegAsm
+
+1. ดาวน์โหลด artifact `MahrGaugePlugin` จาก GitHub Actions (workflow "Mahr gauge plug-in") หรือ build เองบน Windows ที่มี Visual Studio:
+   `msbuild mahr_plugin\src\MahrGauge.Plugin\MahrGauge.Plugin.csproj /restore /p:Configuration=Release`
 2. ปิด PolyWorks แล้วคลิกขวา `install_plugin.bat` → **Run as administrator**
-   ไฟล์นี้คัดลอก DLL ไปที่ `C:\Program Files\InnovMetric\PolyWorks MS 2026\plugins` และลงทะเบียน COM ด้วย RegAsm 64 บิต
-3. เปิด PolyWorks → Workspace Manager → Tools → Options → **Plug-ins** → ติ๊ก **Load at startup** ที่ "Mahr MarCom Gauge" → เปิด PolyWorks ใหม่
-4. เปิด Inspector แล้วไปที่เมนู **Measure → Mahr Gauge...** (หรือรันคำสั่ง `MAHR PANEL`) ตั้ง Source = Serial, COM port = COM12, Baud 9600 แล้วกด **Save & reconnect**
+   (คัดลอก `MahrGauge.Plugin.dll` ไปที่ `C:\Program Files\InnovMetric\PolyWorks MS 2026\plugins` และลบไฟล์ของเวอร์ชัน 0.1.0 ถ้ามี)
+3. เปิด Workspace Manager → Tools → Options → **Plug-ins** → เลือก "Mahr MarCom Gauge" ติ๊ก **Load at startup** แล้วกด OK
+4. เปิด Inspector แล้วไปที่เมนู **Mahr Gauge → Mahr Gauge Panel...** (หรือรันคำสั่ง `MAHR PANEL`) ตั้ง Source = Serial, COM port = COM12, Baud 9600 แล้วกด **Save & reconnect**
 
 การตั้งค่าเก็บที่ `%APPDATA%\MahrGaugePlugin\settings.ini` และบันทึกการทำงานอยู่ที่ `%APPDATA%\MahrGaugePlugin\plugin.log`
 ถ้าต้องการลองโดยไม่ต่อเครื่องวัด ให้ตั้ง Source = **Simulated** แล้วกด "Request value"
@@ -95,7 +98,8 @@ MACRO GUIDING_INSTRUCTIONS ( "Off" )
 
 ```
 mahr_plugin/src/MahrGauge.Core/      ตัวอ่านค่า MarCom, แหล่งข้อมูล (Text file, Simulated), GaugeHub, คำสั่ง MSCL, settings.ini
-mahr_plugin/src/MahrGauge.Plugin/    ปลั๊กอิน COM (.NET Framework 4.8 x64): IIMPlugin, IIMCommandEnum, IIMUnitsUser, คำสั่ง MAHR, Serial, Panel
+mahr_plugin/src/MahrGauge.Plugin/    ปลั๊กอิน COM (.NET Framework 4.8 x64, รวมซอร์ส Core ไว้ใน DLL เดียว): IIMPlugin, IIMCommandEnum, IIMUnitsUser, คำสั่ง MAHR, Serial, Panel
+  Build/                             RegFreePolyWorksPlugin.targets จากตัวอย่าง CSharpCommands (ฝัง TLB + manifest)
   Interop/PolyWorksInterfaces.cs     interface COM ที่คัดจาก IDL ใน PolyWorksSDKReferenceGuideCOM.chm
 mahr_plugin/tests/                   ชุดทดสอบ (dotnet test)
 mahr_plugin/install/                 install_plugin.bat / uninstall_plugin.bat
@@ -103,10 +107,15 @@ mahr_plugin/macros/                  ตัวอย่าง macro
 tools/mahr_serial_probe.py           ดูข้อความที่ MarCom ส่งออกทาง COM
 ```
 
+## สิ่งที่ยืนยันจากตัวอย่าง CSharpCommands (PolyWorks 2026)
+
+- ติดตั้งด้วยการคัดลอก DLL ไปที่โฟลเดอร์ plugins แล้วเลือกใน Tools → Options → Plug-ins (ไม่ต้องลงทะเบียน)
+- ลำดับคำสั่ง (`CmdGet`), พารามิเตอร์ (`ParamGet`) และอาร์กิวเมนต์ (`ArgGet`) เริ่มที่ 0 ส่วนค่าภายในอาร์กิวเมนต์เริ่มที่ 1
+- เมนูของปลั๊กอินเป็นเมนูระดับบนของตัวเอง (`Mahr Gauge\Mahr Gauge Panel...`)
+- ปลั๊กอินเป็น .NET Framework 4.8 x64
+
 ## สิ่งที่ยังต้องยืนยันบนเครื่องจริง
 
-1. **วิธีลงทะเบียนปลั๊กอิน .NET:** ตั้งแต่ 2026 IR5 SDK รองรับ registration-free COM สำหรับปลั๊กอิน .NET แต่รายละเอียดอยู่ในตัวอย่าง `goodies\PolyWorksSDK\samples\plugins\common\CSharp\CSharpBasic` บนเครื่องที่ติดตั้ง PolyWorks เท่านั้น ตอนนี้ใช้ RegAsm แบบเดิมไปก่อน ถ้าชื่อปลั๊กอินไม่ขึ้นในรายการ Plug-ins ให้ส่งโฟลเดอร์ตัวอย่างนั้นมาเพื่อปรับให้ตรง
-2. **รูปแบบข้อความของ Virtual Interface Box:** ยืนยันด้วย `mahr_serial_probe.py`
-3. **เลขลำดับของคำสั่งและอาร์กิวเมนต์ (เริ่มที่ 0 หรือ 1):** เอกสาร SDK ไม่ได้ระบุ ปลั๊กอินตรวจเองตอนรัน
-4. **การรัน `MEASURE CONTROL MEASURED` จากในคำสั่งของปลั๊กอิน** และการรอค่าระหว่างที่หน้าจอ PolyWorks ยังตอบสนอง
-5. **ตำแหน่งเมนู** `Measure\Mahr Gauge...` อาจต้องปรับตามโครงเมนูของ Inspector 2026
+1. **รูปแบบข้อความของ Virtual Interface Box:** ยืนยันด้วย `mahr_serial_probe.py`
+2. **การรัน `MEASURE CONTROL MEASURED` จากในคำสั่งของปลั๊กอิน** และการรอค่าระหว่างที่หน้าจอ PolyWorks ยังตอบสนอง
+3. ปลั๊กอินใช้ interface COM ที่ประกาศเองจาก IDL (IID เดียวกับ `Interop.IMPluginLib.dll` ของ PolyWorks) จึง build ได้โดยไม่ต้องมี PolyWorks ติดตั้งในเครื่อง build

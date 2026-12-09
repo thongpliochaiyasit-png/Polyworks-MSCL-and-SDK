@@ -23,7 +23,7 @@ namespace MahrGauge.Plugin
         public const string ClassGuid = "6B1E0C4A-3D52-4F7B-9A2E-5C8D7F01A3B9";
         public const string ProgIdText = "MahrGauge.PolyWorksPlugin";
         public const string PluginName = "Mahr MarCom Gauge";        // first 31 chars are the plug-in's unique ID
-        public const string MenuPath = "Measure\\Mahr Gauge...";       // '\' separates menu levels (IIMCommand::MenuLocationGet)
+        public const string MenuPath = "Mahr Gauge\\Mahr Gauge Panel...";   // own top-level menu, as in the CSharpCommands sample
 
         private readonly List<PluginCommand> _commands;
         private readonly EnumIndexer _cmdIndexer = new EnumIndexer();
@@ -68,7 +68,7 @@ namespace MahrGauge.Plugin
 
         public int PlgVersionGet(ref int major, ref int minor, ref int dot)
         {
-            major = 0; minor = 1; dot = 0;
+            major = 0; minor = 2; dot = 0;
             return HResult.S_OK;
         }
 
@@ -88,7 +88,7 @@ namespace MahrGauge.Plugin
                 host.HostNameGet(out string hostName);
                 int ma = 0, mi = 0, dot = 0;
                 host.HostVersionGet(ref ma, ref mi, ref dot);
-                Log.Write($"Load: {PluginName} 0.1.0 in {hostName} {ma}.{mi}.{dot}");
+                Log.Write($"Load: {PluginName} 0.2.0 in {hostName} {ma}.{mi}.{dot}");
 
                 // Hidden control on the PolyWorks UI thread: gauge events arrive on serial/timer threads
                 // and are marshalled here before any MSCL is executed.
