@@ -32,6 +32,7 @@ namespace MahrGauge.Plugin.Interop
     }
 
     /// <summary>IMTypes.idl: ECommandReturnCodes</summary>
+    [ComVisible(true)]
     public enum ECommandReturnCodes
     {
         E_CMD_SUCCEEDED = 0,
@@ -44,6 +45,7 @@ namespace MahrGauge.Plugin.Interop
     }
 
     /// <summary>IMTypes.idl: EParameterDirection</summary>
+    [ComVisible(true)]
     public enum EParameterDirection
     {
         E_PARAM_DIR_IN = 0x0001,
@@ -51,6 +53,7 @@ namespace MahrGauge.Plugin.Interop
     }
 
     /// <summary>IMTypes.idl: EParameterType</summary>
+    [ComVisible(true)]
     public enum EParameterType
     {
         E_PARAM_TYPE_INTEGER = 0x0001,
@@ -63,6 +66,7 @@ namespace MahrGauge.Plugin.Interop
     }
 
     /// <summary>IMTypes.idl: EArgumentValueType</summary>
+    [ComVisible(true)]
     public enum EArgumentValueType
     {
         E_ARG_VALUE_TYPE_INTEGER = 0x0001,
@@ -71,6 +75,7 @@ namespace MahrGauge.Plugin.Interop
     }
 
     /// <summary>IMTypes.idl: EMessageTypes</summary>
+    [ComVisible(true)]
     public enum EMessageTypes
     {
         E_MESSAGE_TYPE_CONFIRMATION = 0,
@@ -84,7 +89,7 @@ namespace MahrGauge.Plugin.Interop
 
     // ------------------------------------------------------------------ implemented by the plug-in
 
-    [ComImport, Guid("f0cfafb2-0fad-11d8-93da-00b0d0224d3a"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    [ComImport, ComVisible(true), Guid("f0cfafb2-0fad-11d8-93da-00b0d0224d3a"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     public interface IIMPlugin
     {
         [PreserveSig] int PlgNameGet([MarshalAs(UnmanagedType.BStr)] out string name);
@@ -93,7 +98,7 @@ namespace MahrGauge.Plugin.Interop
         [PreserveSig] int Unload(out int returnVal);
     }
 
-    [ComImport, Guid("f0cfafb4-0fad-11d8-93da-00b0d0224d3a"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    [ComImport, ComVisible(true), Guid("f0cfafb4-0fad-11d8-93da-00b0d0224d3a"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     public interface IIMCommand
     {
         [PreserveSig] int CmdNameGet([MarshalAs(UnmanagedType.BStr)] out string name);
@@ -103,7 +108,7 @@ namespace MahrGauge.Plugin.Interop
         [PreserveSig] int MenuDescGet([MarshalAs(UnmanagedType.BStr)] out string menuDesc);
     }
 
-    [ComImport, Guid("0BFB6DE9-1BEC-49c8-A3FE-C153423FF355"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    [ComImport, ComVisible(true), Guid("0BFB6DE9-1BEC-49c8-A3FE-C153423FF355"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     public interface IIMCommand2 : IIMCommand
     {
         // IIMCommand methods are repeated: C# COM interop does not inherit vtable slots.
@@ -121,14 +126,14 @@ namespace MahrGauge.Plugin.Interop
         [PreserveSig] int ParamsGet([MarshalAs(UnmanagedType.Interface)] out IIMCommandParameterEnum parameters);
     }
 
-    [ComImport, Guid("f0cfafb5-0fad-11d8-93da-00b0d0224d3a"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    [ComImport, ComVisible(true), Guid("f0cfafb5-0fad-11d8-93da-00b0d0224d3a"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     public interface IIMCommandEnum
     {
         [PreserveSig] int CmdsGetNb(out int count);
         [PreserveSig] int CmdGet(int number, [MarshalAs(UnmanagedType.Interface)] out IIMCommand command);
     }
 
-    [ComImport, Guid("4962BF3D-E83F-4d1d-BF58-FF75DE33EBCF"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    [ComImport, ComVisible(true), Guid("4962BF3D-E83F-4d1d-BF58-FF75DE33EBCF"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     public interface IIMCommandParameter
     {
         [PreserveSig] int ParamDescGet([MarshalAs(UnmanagedType.BStr)] out string desc);
@@ -140,14 +145,14 @@ namespace MahrGauge.Plugin.Interop
         [PreserveSig] int ParamDefaultStringValueGet([MarshalAs(UnmanagedType.BStr)] out string defaultValue, out int returnVal);
     }
 
-    [ComImport, Guid("75DE1FD0-BCE3-4bff-910F-E22034ED27D1"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    [ComImport, ComVisible(true), Guid("75DE1FD0-BCE3-4bff-910F-E22034ED27D1"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     public interface IIMCommandParameterEnum
     {
         [PreserveSig] int ParamsGetNb(out int count);
         [PreserveSig] int ParamGet(int number, [MarshalAs(UnmanagedType.Interface)] out IIMCommandParameter parameter);
     }
 
-    [ComImport, Guid("2E4984B7-2359-4458-BB97-F7E20CCE2C3F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    [ComImport, ComVisible(true), Guid("2E4984B7-2359-4458-BB97-F7E20CCE2C3F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     public interface IIMUnitsUser
     {
         [PreserveSig] int UnitsScalingFactorSet(double scalingFactor);
@@ -155,7 +160,7 @@ namespace MahrGauge.Plugin.Interop
 
     // ------------------------------------------------------------------ provided by PolyWorks
 
-    [ComImport, Guid("f0cfafb3-0fad-11d8-93da-00b0d0224d3a"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    [ComImport, ComVisible(true), Guid("f0cfafb3-0fad-11d8-93da-00b0d0224d3a"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     public interface IIMHost
     {
         [PreserveSig] int HostNameGet([MarshalAs(UnmanagedType.BStr)] out string name);
@@ -164,7 +169,7 @@ namespace MahrGauge.Plugin.Interop
         [PreserveSig] int WindowStyleSet(ref int windowHandle);
     }
 
-    [ComImport, Guid("f0cfafb6-0fad-11d8-93da-00b0d0224d3a"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    [ComImport, ComVisible(true), Guid("f0cfafb6-0fad-11d8-93da-00b0d0224d3a"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     public interface IIMCommandArgument
     {
         [PreserveSig] int ArgValuesGetNb(out int count);
@@ -177,14 +182,14 @@ namespace MahrGauge.Plugin.Interop
         [PreserveSig] int ArgValueSetFromString(int index, [MarshalAs(UnmanagedType.LPWStr)] string value, out int returnVal);
     }
 
-    [ComImport, Guid("f0cfafb7-0fad-11d8-93da-00b0d0224d3a"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    [ComImport, ComVisible(true), Guid("f0cfafb7-0fad-11d8-93da-00b0d0224d3a"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     public interface IIMCommandArgumentEnum
     {
         [PreserveSig] int ArgsGetNb(out int count);
         [PreserveSig] int ArgGet(int number, [MarshalAs(UnmanagedType.Interface)] out IIMCommandArgument argument);
     }
 
-    [ComImport, Guid("395CB4F7-4ADF-41f6-9CC1-C0ABE2B6054A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    [ComImport, ComVisible(true), Guid("395CB4F7-4ADF-41f6-9CC1-C0ABE2B6054A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     public interface IIMMessageCenter
     {
         [PreserveSig]
@@ -200,7 +205,7 @@ namespace MahrGauge.Plugin.Interop
             out int selectedButtonId);
     }
 
-    [ComImport, Guid("214c846e-fbfd-11d6-9394-00b0d0224d3a"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    [ComImport, ComVisible(true), Guid("214c846e-fbfd-11d6-9394-00b0d0224d3a"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     public interface IIMCommandCenter
     {
         [PreserveSig] int CommandExecute([MarshalAs(UnmanagedType.LPWStr)] string command, out int returnVal);
@@ -214,14 +219,14 @@ namespace MahrGauge.Plugin.Interop
         [PreserveSig] int ScriptVariableGetNbValues([MarshalAs(UnmanagedType.LPWStr)] string varName, out int count);
     }
 
-    [ComImport, Guid("2d90e82a-1460-11d7-9397-00b0d0224d3a"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    [ComImport, ComVisible(true), Guid("2d90e82a-1460-11d7-9397-00b0d0224d3a"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     public interface IIMInspectProject
     {
         [PreserveSig] int CommandCenterCreate([MarshalAs(UnmanagedType.Interface)] out IIMCommandCenter commandCenter);
         // PointCloudCreateData follows in the IDL; not used.
     }
 
-    [ComImport, Guid("10976620-fc02-11d6-9394-00b0d0224d3a"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    [ComImport, ComVisible(true), Guid("10976620-fc02-11d6-9394-00b0d0224d3a"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     public interface IIMInspect
     {
         [PreserveSig] int Login([MarshalAs(UnmanagedType.LPWStr)] string userName);

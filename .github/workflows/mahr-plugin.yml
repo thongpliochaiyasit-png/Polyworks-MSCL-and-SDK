@@ -34,6 +34,48 @@ jobs:
           $text = [Text.Encoding]::Unicode.GetString($bytes)
           if ($text.IndexOf("TYPELIB") -lt 0) { throw "TYPELIB resource not found in DLL" }
           Write-Host "OK: manifest and TYPELIB resource present"
+      # PolyWorks finds the plug-in through the embedded type library: the coclass must list IIMPlugin.
+      - name: Check plug-in coclass in type library
+        shell: pwsh
+        run: |
+          $src = @"
+          using System; using System.Runtime.InteropServices; using System.Runtime.InteropServices.ComTypes;
+          public static class TlbCheck {
+            [DllImport("oleaut32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
+            static extern void LoadTypeLibEx(string file, int kind, out ITypeLib lib);
+            public static string Run(string file) {
+              ITypeLib lib; LoadTypeLibEx(file, 2, out lib);
+              var plugin = new Guid("f0cfafb2-0fad-11d8-93da-00b0d0224d3a");
+              var cls = new Guid("6B1E0C4A-3D52-4F7B-9A2E-5C8D7F01A3B9");
+              string log = "";
+              for (int i = 0; i < lib.GetTypeInfoCount(); i++) {
+                ITypeInfo ti; lib.GetTypeInfo(i, out ti);
+                IntPtr pa; ti.GetTypeAttr(out pa);
+                var a = (TYPEATTR)Marshal.PtrToStructure(pa, typeof(TYPEATTR));
+                string name, doc, hf; int hc; ti.GetDocumentation(-1, out name, out doc, out hc, out hf);
+                log += a.typekind + " " + name + " " + a.guid + "\n";
+                if (a.typekind == TYPEKIND.TKIND_COCLASS && a.guid == cls) {
+                  for (int k = 0; k < a.cImplTypes; k++) {
+                    int href; ti.GetRefTypeOfImplType(k, out href);
+                    ITypeInfo it; ti.GetRefTypeInfo(href, out it);
+                    IntPtr pb; it.GetTypeAttr(out pb);
+                    var b = (TYPEATTR)Marshal.PtrToStructure(pb, typeof(TYPEATTR));
+                    it.ReleaseTypeAttr(pb);
+                    log += "  implements " + b.guid + "\n";
+                    if (b.guid == plugin) { ti.ReleaseTypeAttr(pa); return log + "OK"; }
+                  }
+                }
+                ti.ReleaseTypeAttr(pa);
+              }
+              return log + "FAIL";
+            }
+          }
+          "@
+          Add-Type -TypeDefinition $src
+          $dll = (Resolve-Path "mahr_plugin/src/MahrGauge.Plugin/bin/Release/MahrGauge.Plugin.dll").Path
+          $r = [TlbCheck]::Run($dll)
+          Write-Host $r
+          if (-not $r.EndsWith("OK")) { throw "Plug-in coclass does not implement IIMPlugin in the embedded type library" }
       - name: Package
         shell: pwsh
         run: |
