@@ -68,7 +68,7 @@ namespace MahrGauge.Plugin
 
         public int PlgVersionGet(ref int major, ref int minor, ref int dot)
         {
-            major = 0; minor = 3; dot = 1;
+            major = 0; minor = 3; dot = 2;
             return HResult.S_OK;
         }
 
@@ -88,7 +88,7 @@ namespace MahrGauge.Plugin
                 host.HostNameGet(out string hostName);
                 int ma = 0, mi = 0, dot = 0;
                 host.HostVersionGet(ref ma, ref mi, ref dot);
-                Log.Write($"Load: {PluginName} 0.3.1 in {hostName} {ma}.{mi}.{dot}");
+                Log.Write($"Load: {PluginName} 0.3.2 in {hostName} {ma}.{mi}.{dot}");
 
                 // Hidden control on the PolyWorks UI thread: gauge events arrive on serial/timer threads
                 // and are marshalled here before any MSCL is executed.

@@ -25,8 +25,8 @@ jobs:
       - name: Check embedded type library and COM manifest
         shell: pwsh
         run: |
-          $dll = "mahr_plugin/src/MahrGauge.Plugin/bin/Release/MahrGauge.Plugin.dll"
-          $man = Get-ChildItem -Recurse mahr_plugin/src/MahrGauge.Plugin/obj -Filter MahrGauge.Plugin.dll.manifest | Select-Object -First 1
+          $dll = "mahr_plugin/src/MahrGauge.Plugin/bin/Release/MahrGaugePlugin.dll"
+          $man = Get-ChildItem -Recurse mahr_plugin/src/MahrGauge.Plugin/obj -Filter MahrGaugePlugin.dll.manifest | Select-Object -First 1
           if (-not $man) { throw "COM manifest was not generated" }
           Get-Content $man.FullName
           if (-not (Select-String -Path $man.FullName -Pattern "6B1E0C4A-3D52-4F7B-9A2E-5C8D7F01A3B9" -Quiet)) { throw "Plug-in CLSID missing from manifest" }
@@ -72,7 +72,7 @@ jobs:
           }
           "@
           Add-Type -TypeDefinition $src
-          $dll = (Resolve-Path "mahr_plugin/src/MahrGauge.Plugin/bin/Release/MahrGauge.Plugin.dll").Path
+          $dll = (Resolve-Path "mahr_plugin/src/MahrGauge.Plugin/bin/Release/MahrGaugePlugin.dll").Path
           $r = [TlbCheck]::Run($dll)
           Write-Host $r
           if (-not $r.EndsWith("OK")) { throw "Plug-in coclass does not implement IIMPlugin in the embedded type library" }
@@ -81,7 +81,7 @@ jobs:
         run: |
           $out = "package/MahrGaugePlugin"
           New-Item -ItemType Directory -Force $out | Out-Null
-          Copy-Item mahr_plugin/src/MahrGauge.Plugin/bin/Release/MahrGauge.Plugin.dll $out
+          Copy-Item mahr_plugin/src/MahrGauge.Plugin/bin/Release/MahrGaugePlugin.dll $out
           Copy-Item mahr_plugin/install/*.bat $out
           Copy-Item mahr_plugin/macros/*.pwmacro $out
           Copy-Item mahr_plugin/README_TH.md $out

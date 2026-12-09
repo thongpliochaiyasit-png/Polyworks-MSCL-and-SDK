@@ -2,7 +2,7 @@
 
 ปลั๊กอินนี้รับค่าจากเครื่องมือวัด Mahr (เช่น MarCal 16EWRi ผ่าน i-Stick / i-RF) เข้า PolyWorks|Inspector โดยใช้งานแบบเดียวกับปลั๊กอิน Mitutoyo U-Wave คือขึ้นในรายการ Plug-ins ของ Workspace Manager ติ๊ก "Load at startup" ได้ มีคำสั่ง MSCL สำหรับใช้ใน macro และมีหน้าต่าง Panel สำหรับส่งค่าเข้า Object ที่เลือกอยู่
 
-> **สถานะ 0.3.1:** ปลั๊กอินแบบ registration-free COM ตามตัวอย่าง CSharpCommands ของ PolyWorks 2026 ติดตั้งและขึ้นในรายการ Plug-ins แล้ว (ทดสอบ 9 ธ.ค. 2026) เวอร์ชันนี้เพิ่มการอ่านค่าจาก Text File และ Keyboard ของ MarCom ซึ่งไม่ต้องลงไดรเวอร์ ผ่านชุดทดสอบ 48 ข้อ แต่ **ยังไม่ได้ทดสอบการรับค่าใน PolyWorks จริง** ดู "สิ่งที่ยังต้องยืนยัน" ท้ายเอกสาร
+> **สถานะ 0.3.2:** ปลั๊กอินแบบ registration-free COM ตามตัวอย่าง CSharpCommands ของ PolyWorks 2026 ติดตั้งและขึ้นในรายการ Plug-ins แล้ว (ทดสอบ 9 ธ.ค. 2026) เวอร์ชันนี้เพิ่มการอ่านค่าจาก Text File และ Keyboard ของ MarCom ซึ่งไม่ต้องลงไดรเวอร์ ผ่านชุดทดสอบ 48 ข้อ แต่ **ยังไม่ได้ทดสอบการรับค่าใน PolyWorks จริง** ดู "สิ่งที่ยังต้องยืนยัน" ท้ายเอกสาร
 
 ## ทำไมไม่เหมือน U-Wave ทุกอย่าง
 
@@ -47,7 +47,7 @@ i-Stick เป็นอุปกรณ์ ANT ไม่ใช่ COM port ปล
 1. ดาวน์โหลด artifact `MahrGaugePlugin` จาก GitHub Actions (workflow "Mahr gauge plug-in") หรือ build เองบน Windows ที่มี Visual Studio:
    `msbuild mahr_plugin\src\MahrGauge.Plugin\MahrGauge.Plugin.csproj /restore /p:Configuration=Release`
 2. ปิด PolyWorks แล้วคลิกขวา `install_plugin.bat` → **Run as administrator**
-   (คัดลอก `MahrGauge.Plugin.dll` ไปที่ `C:\Program Files\InnovMetric\PolyWorks MS 2026\plugins` และลบไฟล์ของเวอร์ชัน 0.1.0 ถ้ามี)
+   (คัดลอก `MahrGaugePlugin.dll` ไปที่ `C:\Program Files\InnovMetric\PolyWorks MS 2026\plugins` และลบ `MahrGauge.Plugin.dll` ของเวอร์ชันก่อน 0.3.2 ออก)
 3. เปิด Workspace Manager → Tools → Options → **Plug-ins** → เลือก "Mahr MarCom Gauge" ติ๊ก **Load at startup** แล้วกด OK
 4. เปิด Inspector แล้วไปที่เมนู **Mahr Gauge → Mahr Gauge Panel...** (หรือรันคำสั่ง `MAHR PANEL`) ตั้ง Source = **TextFile** ตรวจช่อง Text file ว่าตรงกับไฟล์ใน MarCom (กด "..." เพื่อเลือกได้) แล้วกด **Save & reconnect** จากนั้นกด DATA ที่ caliper ค่าจะขึ้นตัวใหญ่ใน Panel
 

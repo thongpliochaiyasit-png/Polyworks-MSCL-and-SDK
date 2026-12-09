@@ -22,17 +22,17 @@ if not exist "%PW_PLUGINS%" (
   echo         Usage: install_plugin.bat "C:\...\PolyWorks MS 2026\plugins"
   pause & exit /b 1
 )
-if not exist "%SRC%MahrGauge.Plugin.dll" (
-  echo [ERROR] MahrGauge.Plugin.dll must be in the same folder as this script.
+if not exist "%SRC%MahrGaugePlugin.dll" (
+  echo [ERROR] MahrGaugePlugin.dll must be in the same folder as this script.
   pause & exit /b 1
 )
 
 REM Clean up files of version 0.1.0 (RegAsm-registered, separate Core DLL)
 set "REGASM=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\RegAsm.exe"
 if exist "%PW_PLUGINS%\MahrGauge.Plugin.tlb" if exist "%REGASM%" "%REGASM%" "%PW_PLUGINS%\MahrGauge.Plugin.dll" /unregister /tlb:"%PW_PLUGINS%\MahrGauge.Plugin.tlb" >nul 2>&1
-del /Q "%PW_PLUGINS%\MahrGauge.Plugin.tlb" "%PW_PLUGINS%\MahrGauge.Core.dll" 2>nul
+del /Q "%PW_PLUGINS%\MahrGauge.Plugin.tlb" "%PW_PLUGINS%\MahrGauge.Core.dll" "%PW_PLUGINS%\MahrGauge.Plugin.dll" 2>nul
 
-copy /Y "%SRC%MahrGauge.Plugin.dll" "%PW_PLUGINS%\" >nul
+copy /Y "%SRC%MahrGaugePlugin.dll" "%PW_PLUGINS%\" >nul
 if errorlevel 1 (
   echo [ERROR] Copy failed. Is PolyWorks still running?
   pause & exit /b 1

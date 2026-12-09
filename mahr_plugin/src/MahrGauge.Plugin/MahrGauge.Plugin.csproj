@@ -3,7 +3,7 @@
     PolyWorks|Inspector plug-in, .NET Framework 4.8 x64, built the way the PolyWorks 2026 IR5+
     CSharpCommands sample does it: a single registration-free COM DLL with the type library and the
     COM manifest embedded (Build\RegFreePolyWorksPlugin.targets, copied from the sample).
-    Install = copy MahrGauge.Plugin.dll to the PolyWorks plugins folder. No RegAsm.
+    Install = copy MahrGaugePlugin.dll (no dot in the name, like every PolyWorks plug-in) to the PolyWorks plugins folder. No RegAsm.
 
     The embedding step needs TlbExp.exe and mt.exe (Visual Studio / Windows SDK), so it runs only
     when building with Visual Studio's MSBuild on Windows:
@@ -17,8 +17,8 @@
     <PlatformTarget>x64</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
     <RootNamespace>MahrGauge.Plugin</RootNamespace>
-    <AssemblyName>MahrGauge.Plugin</AssemblyName>
-    <Version>0.3.1</Version>
+    <AssemblyName>MahrGaugePlugin</AssemblyName>
+    <Version>0.3.2</Version>
     <RegisterForComInterop>false</RegisterForComInterop>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
