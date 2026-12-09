@@ -17,6 +17,10 @@
 //   IIMInspectProject       2d90e82a-1460-11d7-9397-00b0d0224d3a   IIMInspectProject.idl
 //   IIMCommandCenter        214c846e-fbfd-11d6-9394-00b0d0224d3a   IIMCommandCenter.idl
 //
+// Interfaces the plug-in implements are NOT [ComImport]: TlbExp skips ComImport interfaces, and PolyWorks
+// finds the plug-in by the coclass in the embedded type library implementing IIMPlugin (CI checks this).
+// Interfaces PolyWorks implements stay [ComImport].
+//
 // Every method is [PreserveSig] so the HRESULT (S_OK = 0, S_FALSE = 1) is handled explicitly.
 
 using System;
@@ -89,7 +93,7 @@ namespace MahrGauge.Plugin.Interop
 
     // ------------------------------------------------------------------ implemented by the plug-in
 
-    [ComImport, ComVisible(true), Guid("f0cfafb2-0fad-11d8-93da-00b0d0224d3a"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    [ComVisible(true), Guid("f0cfafb2-0fad-11d8-93da-00b0d0224d3a"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     public interface IIMPlugin
     {
         [PreserveSig] int PlgNameGet([MarshalAs(UnmanagedType.BStr)] out string name);
@@ -98,7 +102,7 @@ namespace MahrGauge.Plugin.Interop
         [PreserveSig] int Unload(out int returnVal);
     }
 
-    [ComImport, ComVisible(true), Guid("f0cfafb4-0fad-11d8-93da-00b0d0224d3a"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    [ComVisible(true), Guid("f0cfafb4-0fad-11d8-93da-00b0d0224d3a"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     public interface IIMCommand
     {
         [PreserveSig] int CmdNameGet([MarshalAs(UnmanagedType.BStr)] out string name);
@@ -108,7 +112,7 @@ namespace MahrGauge.Plugin.Interop
         [PreserveSig] int MenuDescGet([MarshalAs(UnmanagedType.BStr)] out string menuDesc);
     }
 
-    [ComImport, ComVisible(true), Guid("0BFB6DE9-1BEC-49c8-A3FE-C153423FF355"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    [ComVisible(true), Guid("0BFB6DE9-1BEC-49c8-A3FE-C153423FF355"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     public interface IIMCommand2 : IIMCommand
     {
         // IIMCommand methods are repeated: C# COM interop does not inherit vtable slots.
@@ -126,14 +130,14 @@ namespace MahrGauge.Plugin.Interop
         [PreserveSig] int ParamsGet([MarshalAs(UnmanagedType.Interface)] out IIMCommandParameterEnum parameters);
     }
 
-    [ComImport, ComVisible(true), Guid("f0cfafb5-0fad-11d8-93da-00b0d0224d3a"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    [ComVisible(true), Guid("f0cfafb5-0fad-11d8-93da-00b0d0224d3a"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     public interface IIMCommandEnum
     {
         [PreserveSig] int CmdsGetNb(out int count);
         [PreserveSig] int CmdGet(int number, [MarshalAs(UnmanagedType.Interface)] out IIMCommand command);
     }
 
-    [ComImport, ComVisible(true), Guid("4962BF3D-E83F-4d1d-BF58-FF75DE33EBCF"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    [ComVisible(true), Guid("4962BF3D-E83F-4d1d-BF58-FF75DE33EBCF"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     public interface IIMCommandParameter
     {
         [PreserveSig] int ParamDescGet([MarshalAs(UnmanagedType.BStr)] out string desc);
@@ -145,14 +149,14 @@ namespace MahrGauge.Plugin.Interop
         [PreserveSig] int ParamDefaultStringValueGet([MarshalAs(UnmanagedType.BStr)] out string defaultValue, out int returnVal);
     }
 
-    [ComImport, ComVisible(true), Guid("75DE1FD0-BCE3-4bff-910F-E22034ED27D1"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    [ComVisible(true), Guid("75DE1FD0-BCE3-4bff-910F-E22034ED27D1"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     public interface IIMCommandParameterEnum
     {
         [PreserveSig] int ParamsGetNb(out int count);
         [PreserveSig] int ParamGet(int number, [MarshalAs(UnmanagedType.Interface)] out IIMCommandParameter parameter);
     }
 
-    [ComImport, ComVisible(true), Guid("2E4984B7-2359-4458-BB97-F7E20CCE2C3F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    [ComVisible(true), Guid("2E4984B7-2359-4458-BB97-F7E20CCE2C3F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     public interface IIMUnitsUser
     {
         [PreserveSig] int UnitsScalingFactorSet(double scalingFactor);
