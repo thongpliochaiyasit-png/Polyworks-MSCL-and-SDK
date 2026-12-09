@@ -1,0 +1,205 @@
+using System;
+using System.Drawing;
+using System.Globalization;
+using System.IO.Ports;
+using System.Linq;
+using System.Windows.Forms;
+using MahrGauge.Core;
+
+namespace MahrGauge.Plugin
+{
+    /// <summary>
+    /// Floating panel: connection, live value, "send to selected objects", settings and log.
+    /// Built in code (no designer file) so the project stays small.
+    /// </summary>
+    public sealed class MahrPanel : Form
+    {
+        private readonly MahrGaugePlugin _plugin;
+        private readonly Label _status = new Label { AutoSize = true };
+        private readonly Button _connect = new Button { Width = 110 };
+        private readonly Button _request = new Button { Text = "Request value", Width = 110 };
+        private readonly Label _value = new Label { Text = "—", AutoSize = false, Height = 56, Dock = DockStyle.Top, TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 26f, FontStyle.Bold) };
+        private readonly Label _waiting = new Label { Text = "Waiting for gauge…  (Esc = cancel)", AutoSize = true, ForeColor = Color.DarkOrange, Visible = false };
+        private readonly TextBox _control = new TextBox { Width = 220 };
+        private readonly CheckBox _autoApply = new CheckBox { Text = "Send each value to the selected objects", AutoSize = true };
+        private readonly Button _applyLast = new Button { Text = "Send last value to selection", Width = 200 };
+        private readonly Button _cancel = new Button { Text = "Cancel wait", Width = 100, Visible = false };
+
+        private readonly ComboBox _source = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 140 };
+        private readonly ComboBox _port = new ComboBox { Width = 90 };
+        private readonly ComboBox _baud = new ComboBox { Width = 90 };
+        private readonly TextBox _requestString = new TextBox { Width = 90 };
+        private readonly TextBox _file = new TextBox { Width = 260 };
+        private readonly ComboBox _units = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 110 };
+        private readonly NumericUpDown _channel = new NumericUpDown { Minimum = 0, Maximum = 999, Width = 60 };
+        private readonly NumericUpDown _timeout = new NumericUpDown { Minimum = 1, Maximum = 3600, Width = 60 };
+        private readonly TextBox _nominal = new TextBox { Width = 70 };
+        private readonly Button _save = new Button { Text = "Save && reconnect", Width = 130 };
+        private readonly ListBox _log = new ListBox { Dock = DockStyle.Fill, IntegralHeight = false, HorizontalScrollbar = true, Font = new Font("Consolas", 8.5f) };
+
+        public MahrPanel(MahrGaugePlugin plugin)
+        {
+            _plugin = plugin;
+            Text = MahrGaugePlugin.PluginName;
+            FormBorderStyle = FormBorderStyle.SizableToolWindow;
+            StartPosition = FormStartPosition.CenterScreen;
+            ShowInTaskbar = false;
+            Size = new Size(480, 640);
+            MinimumSize = new Size(420, 520);
+            Font = new Font("Segoe UI", 9f);
+
+            BuildLayout();
+            LoadSettingsIntoControls();
+            RefreshState();
+            foreach (string line in _plugin.Log.Recent.Skip(Math.Max(0, _plugin.Log.Recent.Count - 100)))
+                _log.Items.Add(line);
+            _plugin.Log.LineAdded += OnLogLine;
+            FormClosed += (s, e) => _plugin.Log.LineAdded -= OnLogLine;
+            GaugeReading last = _plugin.Hub.Last;
+            if (last != null) ShowReading(last);
+        }
+
+        public bool CancelRequested { get; private set; }
+
+        private void BuildLayout()
+        {
+            var top = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(6) };
+            top.Controls.AddRange(new Control[] { _connect, _request, _status });
+
+            var apply = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.TopDown, Padding = new Padding(6) };
+            var ctrlRow = new FlowLayoutPanel { AutoSize = true };
+            ctrlRow.Controls.Add(new Label { Text = "Control name(s):", AutoSize = true, Margin = new Padding(0, 6, 4, 0) });
+            ctrlRow.Controls.Add(_control);
+            var btnRow = new FlowLayoutPanel { AutoSize = true };
+            btnRow.Controls.AddRange(new Control[] { _applyLast, _cancel });
+            apply.Controls.AddRange(new Control[] { _waiting, ctrlRow, _autoApply, btnRow });
+
+            var settings = new GroupBox { Text = "Settings", Dock = DockStyle.Top, Height = 190 };
+            var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, AutoSize = true, Padding = new Padding(4) };
+            void Row(string a, Control ca, string b, Control cb)
+            {
+                grid.Controls.Add(new Label { Text = a, AutoSize = true, Margin = new Padding(0, 6, 4, 0) });
+                grid.Controls.Add(ca);
+                grid.Controls.Add(new Label { Text = b ?? string.Empty, AutoSize = true, Margin = new Padding(8, 6, 4, 0) });
+                grid.Controls.Add(cb ?? new Label());
+            }
+            Row("Source", _source, "Units if none", _units);
+            Row("COM port", _port, "Baud", _baud);
+            Row("Request string", _requestString, "Channel (0=all)", _channel);
+            Row("Timeout (s)", _timeout, "Sim. nominal", _nominal);
+            grid.Controls.Add(new Label { Text = "Text file", AutoSize = true, Margin = new Padding(0, 6, 4, 0) });
+            grid.Controls.Add(_file);
+            grid.SetColumnSpan(_file, 3);
+            grid.Controls.Add(_save);
+            settings.Controls.Add(grid);
+
+            var logBox = new GroupBox { Text = "Log", Dock = DockStyle.Fill };
+            logBox.Controls.Add(_log);
+
+            Controls.Add(logBox);
+            Controls.Add(settings);
+            Controls.Add(apply);
+            Controls.Add(_value);
+            Controls.Add(top);
+
+            _source.Items.AddRange(Enum.GetNames(typeof(SourceKind)));
+            _units.Items.AddRange(new object[] { LengthUnit.Millimeter.ToString(), LengthUnit.Inch.ToString() });
+            _baud.Items.AddRange(new object[] { "1200", "2400", "4800", "9600", "19200", "38400", "57600", "115200" });
+            try { _port.Items.AddRange(SerialPort.GetPortNames().OrderBy(p => p.Length).ThenBy(p => p).ToArray<object>()); }
+            catch { /* no ports */ }
+
+            _connect.Click += (s, e) => _plugin.SetConnected(!_plugin.Hub.IsConnected);
+            _request.Click += (s, e) => { if (_plugin.Hub.IsConnected) _plugin.Hub.Source.RequestValue(); };
+            _cancel.Click += (s, e) => CancelRequested = true;
+            _applyLast.Click += (s, e) => ApplyLast();
+            _autoApply.CheckedChanged += (s, e) => { _plugin.Settings.AutoApplyToSelection = _autoApply.Checked; SaveQuietly(); };
+            _control.Leave += (s, e) => { _plugin.Settings.DefaultControl = _control.Text.Trim(); SaveQuietly(); };
+            _save.Click += (s, e) => SaveAndReconnect();
+        }
+
+        private void LoadSettingsIntoControls()
+        {
+            PluginSettings s = _plugin.Settings;
+            _source.SelectedItem = s.Source.ToString();
+            _port.Text = s.PortName;
+            _baud.Text = s.BaudRate.ToString(CultureInfo.InvariantCulture);
+            _requestString.Text = s.RequestString;
+            _file.Text = s.TextFilePath;
+            _units.SelectedItem = (s.DeviceUnits == LengthUnit.Inch ? LengthUnit.Inch : LengthUnit.Millimeter).ToString();
+            _channel.Value = Math.Max(0, Math.Min(999, s.ChannelFilter));
+            _timeout.Value = Math.Max(1, Math.Min(3600, s.TimeoutMs / 1000));
+            _nominal.Text = s.SimulatedNominal.ToString("R", CultureInfo.InvariantCulture);
+            _control.Text = s.DefaultControl;
+            _autoApply.Checked = s.AutoApplyToSelection;
+        }
+
+        private void SaveAndReconnect()
+        {
+            PluginSettings s = PluginSettings.Load(PluginSettings.DefaultPath);
+            if (Enum.TryParse(_source.SelectedItem as string, out SourceKind sk)) s.Source = sk;
+            s.PortName = _port.Text.Trim();
+            if (int.TryParse(_baud.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int b)) s.BaudRate = b;
+            s.RequestString = _requestString.Text;
+            s.TextFilePath = _file.Text.Trim();
+            if (Enum.TryParse(_units.SelectedItem as string, out LengthUnit u)) s.DeviceUnits = u;
+            s.ChannelFilter = (int)_channel.Value;
+            s.TimeoutMs = (int)_timeout.Value * 1000;
+            if (double.TryParse(_nominal.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double n)) s.SimulatedNominal = n;
+            s.DefaultControl = _control.Text.Trim();
+            s.AutoApplyToSelection = _autoApply.Checked;
+            s.AutoConnect = true;
+            s.Save(PluginSettings.DefaultPath);
+            _plugin.Log.Write("Settings saved to " + PluginSettings.DefaultPath);
+            _plugin.ApplySettings(s, connect: true);
+        }
+
+        private void SaveQuietly()
+        {
+            try { _plugin.Settings.Save(PluginSettings.DefaultPath); }
+            catch (Exception ex) { _plugin.Log.Write("Could not save settings: " + ex.Message); }
+        }
+
+        private void ApplyLast()
+        {
+            GaugeReading r = _plugin.Hub.Last;
+            if (r == null) { _plugin.Log.Write("No value received yet."); return; }
+            var ctrl = Mscl.SplitNames(_control.Text);
+            if (ctrl.Count == 0) { _plugin.Log.Write("Enter a control name first."); return; }
+            _plugin.ApplyToControl(ctrl, _plugin.ToProjectUnits(r), null);
+        }
+
+        public void RefreshState()
+        {
+            if (IsDisposed) return;
+            if (InvokeRequired) { BeginInvoke((Action)RefreshState); return; }
+            bool on = _plugin.Hub.IsConnected;
+            _connect.Text = on ? "Disconnect" : "Connect";
+            _status.Text = (on ? "● Connected  " : "○ Not connected  ") + (_plugin.Hub.Source?.Description ?? string.Empty);
+            _status.ForeColor = on ? Color.ForestGreen : Color.Firebrick;
+        }
+
+        public void ShowReading(GaugeReading r)
+        {
+            if (IsDisposed) return;
+            double v = _plugin.ToProjectUnits(r);
+            _value.Text = v.ToString("0.000#", CultureInfo.InvariantCulture);
+        }
+
+        public void ShowWaiting(bool waiting)
+        {
+            if (IsDisposed) return;
+            CancelRequested = false;
+            _waiting.Visible = waiting;
+            _cancel.Visible = waiting;
+        }
+
+        private void OnLogLine(object sender, string line)
+        {
+            if (IsDisposed) return;
+            if (InvokeRequired) { BeginInvoke((Action)(() => OnLogLine(sender, line))); return; }
+            _log.Items.Add(line);
+            while (_log.Items.Count > 300) _log.Items.RemoveAt(0);
+            _log.TopIndex = _log.Items.Count - 1;
+        }
+    }
+}

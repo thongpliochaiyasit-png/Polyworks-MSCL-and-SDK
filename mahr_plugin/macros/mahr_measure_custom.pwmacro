@@ -1,0 +1,20 @@
+version "7.0"
+# Example: fill custom measurements with values from the Mahr caliper (MarCal 16EWRi via MarCom).
+# Needs the "Mahr MarCom Gauge" plug-in loaded in PolyWorks|Inspector.
+# "Numerical Value" is a placeholder control name. Replace it and the object names with the ones in your project
+# (MEASURE CONTROL NAME ALL GET ( names, "<object>" ) lists the controls of an object).
+
+MAHR CONNECT ( "On" )
+
+# 1) Simple: wait for DATA on the caliper, then set the value yourself
+DECLARE v
+MACRO GUIDING_INSTRUCTIONS ( "On", "Measure WIDTH", "Press DATA on the Mahr caliper" )
+MAHR MEASURE ( v, 60000 )
+MEASURE CONTROL MEASURED ( { "Numerical Value" }, $v, { "Width" } )
+
+# 2) Shorter: the plug-in waits and writes the control in one command
+MACRO GUIDING_INSTRUCTIONS ( "On", "Measure HEIGHT", "Press DATA on the Mahr caliper" )
+MAHR MEASURE CONTROL ( "Numerical Value", "Height", 60000 )
+MACRO GUIDING_INSTRUCTIONS ( "On", "Measure THICKNESS", "Press DATA on the Mahr caliper" )
+MAHR MEASURE CONTROL ( "Numerical Value", "Thickness", 60000 )
+MACRO GUIDING_INSTRUCTIONS ( "Off" )

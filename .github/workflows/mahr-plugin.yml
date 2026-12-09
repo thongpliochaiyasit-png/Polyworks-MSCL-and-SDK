@@ -1,0 +1,36 @@
+name: Mahr gauge plug-in
+
+on:
+  push:
+    paths: ["mahr_plugin/**", ".github/workflows/mahr-plugin.yml"]
+  pull_request:
+    paths: ["mahr_plugin/**", ".github/workflows/mahr-plugin.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Test core
+        run: dotnet test mahr_plugin/tests/MahrGauge.Core.Tests -c Release
+      - name: Build plug-in
+        run: dotnet build mahr_plugin/src/MahrGauge.Plugin -c Release
+      - name: Package
+        shell: pwsh
+        run: |
+          $out = "package/MahrGaugePlugin"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item mahr_plugin/src/MahrGauge.Plugin/bin/Release/net48/MahrGauge.Plugin.dll $out
+          Copy-Item mahr_plugin/src/MahrGauge.Plugin/bin/Release/net48/MahrGauge.Core.dll $out
+          Copy-Item mahr_plugin/install/*.bat $out
+          Copy-Item mahr_plugin/macros/*.pwmacro $out
+          Copy-Item mahr_plugin/README_TH.md $out
+          Copy-Item tools/mahr_serial_probe.py $out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MahrGaugePlugin
+          path: package/MahrGaugePlugin
