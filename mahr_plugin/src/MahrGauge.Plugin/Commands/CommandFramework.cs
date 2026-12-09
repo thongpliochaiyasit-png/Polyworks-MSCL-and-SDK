@@ -174,14 +174,23 @@ namespace MahrGauge.Plugin.Commands
 
         private ECommandReturnCodes SafeRun(IIMCommandArgumentEnum argEnum)
         {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            Plugin.Log.Write(Name + " start");
+            System.Threading.Interlocked.Increment(ref Plugin.CommandDepth);
             try
             {
-                return Run(new CommandArgs(argEnum));
+                ECommandReturnCodes rc = Run(new CommandArgs(argEnum));
+                Plugin.Log.Write(Name + " end: " + rc + " (" + sw.ElapsedMilliseconds + " ms)");
+                return rc;
             }
             catch (Exception ex)
             {
                 Plugin.Log.Write(Name + " failed: " + ex);
                 return ECommandReturnCodes.E_CMD_FAILED;
+            }
+            finally
+            {
+                System.Threading.Interlocked.Decrement(ref Plugin.CommandDepth);
             }
         }
 

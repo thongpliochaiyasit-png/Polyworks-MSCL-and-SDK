@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using MahrGauge.Core;
@@ -24,7 +25,7 @@ namespace MahrGauge.Plugin
         public const string ClassGuid = "6B1E0C4A-3D52-4F7B-9A2E-5C8D7F01A3B9";
         public const string ProgIdText = "MahrGauge.PolyWorksPlugin";
         public const string PluginName = "Mahr MarCom Gauge";
-        public const string Version = "0.4.0";        // first 31 chars are the plug-in's unique ID
+        public const string Version = "0.4.1";        // first 31 chars are the plug-in's unique ID
         public const string MenuPath = "Mahr Gauge\\Mahr Gauge Panel...";   // own top-level menu, as in the CSharpCommands sample
 
         private readonly List<PluginCommand> _commands;
@@ -34,7 +35,9 @@ namespace MahrGauge.Plugin
         private Control _dispatcher;
         private MahrPanel _panel;
         private double _unitsFactor = 1.0;   // mm -> project units
-        private bool _waiting;
+        private volatile bool _waiting;
+        private bool _applying;
+        private int _uiThreadId;
 
         public MahrGaugePlugin()
         {
@@ -68,7 +71,7 @@ namespace MahrGauge.Plugin
         // Obsolete since PolyWorks 2022 IR3 (no longer called), kept for the interface.
         public void PlgVersionGet(ref int major, ref int minor, ref int dot)
         {
-            major = 0; minor = 4; dot = 0;
+            major = 0; minor = 4; dot = 1;
         }
 
         public int Load(IIMHost host)
@@ -93,6 +96,7 @@ namespace MahrGauge.Plugin
 
                 // Hidden control on the PolyWorks UI thread: gauge events arrive on serial/timer threads
                 // and are marshalled here before any MSCL is executed.
+                _uiThreadId = Thread.CurrentThread.ManagedThreadId;
                 _dispatcher = new Control();
                 _dispatcher.CreateControl();
                 IntPtr unused = _dispatcher.Handle;
@@ -209,32 +213,46 @@ namespace MahrGauge.Plugin
             if (!Hub.IsConnected && !SetConnected(true))
                 return null;
             long after = Hub.Sequence;
-            if (Hub.Source is KeyboardGaugeSource)
-            {
-                ShowPanel();
-                _panel.FocusKeyboardInput();
-            }
-            Hub.Source.RequestValue();
+            bool onUi = IsUiThread;
             int t = timeoutMs > 0 ? timeoutMs : Settings.TimeoutMs;
+            Log.Write($"Waiting for a value (timeout {t} ms, thread {Thread.CurrentThread.ManagedThreadId}, " +
+                      (onUi ? "PolyWorks UI thread" : "not the UI thread") + "). Esc cancels.");
+            if (Hub.Source is KeyboardGaugeSource)
+                { ShowPanel(); OnUi(() => _panel?.FocusKeyboardInput()); }
+            Hub.Source.RequestValue();
             _waiting = true;
-            _panel?.ShowWaiting(true);
+            OnUi(() => _panel?.ShowWaiting(true));
             try
             {
-                GaugeReading r = Hub.WaitForNext(after, TimeSpan.FromMilliseconds(t), Application.DoEvents,
-                    () => (Control.ModifierKeys == Keys.None && IsEscapeDown()) || _panel?.CancelRequested == true);
+                // Pump PolyWorks messages only when waiting on its UI thread; on another thread the UI is free.
+                GaugeReading r = Hub.WaitForNext(after, TimeSpan.FromMilliseconds(t), onUi ? (Action)Application.DoEvents : null,
+                    () => IsEscapeDown() || _panel?.CancelRequested == true);
                 if (r == null)
                 {
                     Log.Write("No value received (timeout " + t + " ms or cancelled).");
                     return null;
                 }
+                Log.Write("Value received: " + r.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 return ToProjectUnits(r);
             }
             finally
             {
                 _waiting = false;
-                _panel?.ShowWaiting(false);
+                OnUi(() => _panel?.ShowWaiting(false));
             }
         }
+
+        private bool IsUiThread => _uiThreadId == Thread.CurrentThread.ManagedThreadId;
+
+        /// <summary>Runs UI work on the PolyWorks UI thread (now if already there, else queued).</summary>
+        private void OnUi(Action a)
+        {
+            if (IsUiThread || _dispatcher == null || !_dispatcher.IsHandleCreated) { a(); return; }
+            _dispatcher.BeginInvoke(a);
+        }
+
+        /// <summary>Set while a MAHR command runs: values are then not auto-applied (no MSCL during a command).</summary>
+        internal int CommandDepth;
 
         /// <summary>MEASURE CONTROL MEASURED on the named objects (or the selection). Must run on the UI thread.</summary>
         public bool ApplyToControl(IList<string> controls, double valueProjectUnits, IList<string> objects)
@@ -249,13 +267,27 @@ namespace MahrGauge.Plugin
                 Log.Write(ex.Message);
                 return false;
             }
-            string err = _inspector?.Execute(cmd) ?? "Inspector not available.";
+            if (_applying)
+            {
+                Log.Write("Skipped (another MSCL command from the plug-in is still running): " + cmd);
+                return false;
+            }
+            Log.Write("Running: " + cmd);
+            string err;
+            _applying = true;
+            try { err = _inspector?.Execute(cmd) ?? "Inspector not available."; }
+            finally { _applying = false; }
             Log.Write((err == null ? "OK  " : "FAILED  ") + cmd + (err == null ? string.Empty : "  -> " + err));
             return err == null;
         }
 
         public void ShowPanel()
         {
+            if (!IsUiThread && _dispatcher != null && _dispatcher.IsHandleCreated)
+            {
+                _dispatcher.Invoke((Action)ShowPanel);
+                return;
+            }
             if (_panel == null || _panel.IsDisposed)
                 _panel = new MahrPanel(this);
             _panel.Show(new WindowWrapper(System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle));
@@ -271,7 +303,8 @@ namespace MahrGauge.Plugin
             {
                 _panel?.ShowReading(r);
                 // Auto-apply only when no macro command is waiting for this value.
-                if (!_waiting && Settings.AutoApplyToSelection)
+                // Never while a MAHR command or another apply is running: MSCL must not run inside a command.
+                if (!_waiting && CommandDepth == 0 && !_applying && Settings.AutoApplyToSelection)
                 {
                     IList<string> ctrl = Mscl.SplitNames(Settings.DefaultControl);
                     if (ctrl.Count > 0)
