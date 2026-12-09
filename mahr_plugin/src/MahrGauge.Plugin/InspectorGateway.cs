@@ -14,6 +14,7 @@ namespace MahrGauge.Plugin
         /// </summary>
         public static readonly string[] SelectedNameCommands =
         {
+            "TREEVIEW OBJECT NAME SELECTED GET ( {0}, \"TreeView\" )",   // documented (IR6 command reference)
             "TREEVIEW OBJECT NAME SELECTED GET ( {0} )",
             "TREEVIEW OBJECT SELECTED NAME GET ( {0} )",
             "TREEVIEW FEATURE NAME SELECTED GET ( {0} )",
