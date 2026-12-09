@@ -40,8 +40,17 @@ namespace MahrGauge.Core
         /// <summary>Increases by one for every reading accepted by a <see cref="GaugeHub"/>.</summary>
         public long Sequence { get; }
 
+        /// <summary>Instrument serial number written by MarCom next to the value (e.g. "5.76\t4294967295"), or null.</summary>
+        public string Serial { get; private set; }
+
+        public GaugeReading WithSerial(string serial)
+        {
+            var r = new GaugeReading(Value, Unit, Channel, Raw, Timestamp, Sequence) { Serial = serial };
+            return r;
+        }
+
         public GaugeReading WithSequence(long sequence) =>
-            new GaugeReading(Value, Unit, Channel, Raw, Timestamp, sequence);
+            new GaugeReading(Value, Unit, Channel, Raw, Timestamp, sequence) { Serial = Serial };
 
         /// <summary>
         /// Value in millimeters. <paramref name="fallbackUnit"/> is used when the line has no unit.
@@ -56,7 +65,8 @@ namespace MahrGauge.Core
         {
             string ch = Channel.HasValue ? $"ch{Channel.Value} " : string.Empty;
             string unit = Unit == LengthUnit.Millimeter ? " mm" : Unit == LengthUnit.Inch ? " in" : string.Empty;
-            return ch + Value.ToString("0.0#####", CultureInfo.InvariantCulture) + unit;
+            string sn = string.IsNullOrEmpty(Serial) ? string.Empty : "  S/N " + Serial;
+            return ch + Value.ToString("0.0#####", CultureInfo.InvariantCulture) + unit + sn;
         }
     }
 }

@@ -24,6 +24,10 @@ namespace MahrGauge.Plugin
         private readonly TextBox _control = new TextBox { Width = 220 };
         private readonly CheckBox _gaugeMode = new CheckBox { Text = "Gauge mode: fill the Gauge dialog and press Create", AutoSize = true, Font = new Font("Segoe UI", 9f, FontStyle.Bold) };
         private readonly Button _startGauge = new Button { Text = "Start Gauge on selection", Width = 170 };
+        private readonly Label _serial = new Label { AutoSize = true, Text = "Gauge S/N: —" };
+        private readonly Label _serialCheck = new Label { AutoSize = true, MaximumSize = new Size(460, 0), Font = new Font("Segoe UI", 10f, FontStyle.Bold), Visible = false };
+        private readonly Button _lock = new Button { Text = "Lock selected objects to this S/N", Width = 220 };
+        private readonly Button _unlock = new Button { Text = "Unlock", Width = 70 };
         private readonly Button _dumpGauge = new Button { Text = "Log Gauge dialog", Width = 120 };
         private readonly CheckBox _autoApply = new CheckBox { Text = "Send each value to the selected objects", AutoSize = true };
         private readonly CheckBox _oneByOne = new CheckBox { Text = "One object per value (step through the selection)", AutoSize = true };
@@ -57,7 +61,7 @@ namespace MahrGauge.Plugin
             FormBorderStyle = FormBorderStyle.SizableToolWindow;
             StartPosition = FormStartPosition.CenterScreen;
             ShowInTaskbar = false;
-            Size = new Size(500, 760);
+            Size = new Size(520, 840);
             MinimumSize = new Size(440, 640);
             Font = new Font("Segoe UI", 9f);
 
@@ -96,7 +100,9 @@ namespace MahrGauge.Plugin
             seqRow.Controls.AddRange(new Control[] { _seqBack, _seqSkip, _seqRestart, _seq });
             var gaugeRow = new FlowLayoutPanel { AutoSize = true };
             gaugeRow.Controls.AddRange(new Control[] { _startGauge, _dumpGauge });
-            apply.Controls.AddRange(new Control[] { _waiting, _gaugeMode, gaugeRow,
+            var lockRow = new FlowLayoutPanel { AutoSize = true };
+            lockRow.Controls.AddRange(new Control[] { _serial, _lock, _unlock });
+            apply.Controls.AddRange(new Control[] { _waiting, _serialCheck, _gaugeMode, gaugeRow, lockRow,
                 new Label { Text = "Other mode (gauge mode off): set the measured value of a control", AutoSize = true, ForeColor = Color.Gray },
                 kbRow, ctrlRow, _autoApply, _oneByOne, objRow,
                 new Label { Text = "(empty = objects selected in the tree view; separate names with ';')", AutoSize = true, ForeColor = Color.Gray },
@@ -148,6 +154,13 @@ namespace MahrGauge.Plugin
             _gaugeMode.CheckedChanged += (s, e) => { _plugin.Settings.FillGaugeDialog = _gaugeMode.Checked; SaveQuietly(); };
             _startGauge.Click += (s, e) => _plugin.StartGauge();
             _dumpGauge.Click += (s, e) => _plugin.LogGaugeDialog();
+            _lock.Click += (s, e) =>
+            {
+                string sn = _plugin.Hub.Last?.Serial;
+                if (string.IsNullOrEmpty(sn)) { _plugin.Log.Write("No S/N yet: press DATA once so the text file carries the gauge serial number."); return; }
+                _plugin.LockSelection(sn);
+            };
+            _unlock.Click += (s, e) => _plugin.LockSelection(string.Empty);
             _oneByOne.CheckedChanged += (s, e) => { _plugin.Settings.OneObjectPerValue = _oneByOne.Checked; SaveQuietly(); };
             _objects.TextChanged += (s, e) => _plugin.ManualObjects = Mscl.SplitNames(_objects.Text);
             _seqBack.Click += (s, e) => { _plugin.Sequence.Back(); RefreshSequence(); };
@@ -278,9 +291,19 @@ namespace MahrGauge.Plugin
             _seq.Text = _plugin.Sequence.Describe();
         }
 
+        public void ShowSerialCheck(bool ok, string text)
+        {
+            if (IsDisposed) return;
+            _serialCheck.Text = text;
+            _serialCheck.ForeColor = ok ? Color.ForestGreen : Color.White;
+            _serialCheck.BackColor = ok ? SystemColors.Control : Color.Firebrick;
+            _serialCheck.Visible = true;
+        }
+
         public void ShowReading(GaugeReading r)
         {
             if (IsDisposed) return;
+            _serial.Text = "Gauge S/N: " + (string.IsNullOrEmpty(r.Serial) ? "—" : r.Serial);
             double v = _plugin.ToProjectUnits(r);
             _value.Text = v.ToString("0.000#", CultureInfo.InvariantCulture);
         }

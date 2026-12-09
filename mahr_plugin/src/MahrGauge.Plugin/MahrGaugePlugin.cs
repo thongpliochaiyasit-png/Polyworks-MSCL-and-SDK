@@ -25,7 +25,7 @@ namespace MahrGauge.Plugin
         public const string ClassGuid = "6B1E0C4A-3D52-4F7B-9A2E-5C8D7F01A3B9";
         public const string ProgIdText = "MahrGauge.PolyWorksPlugin";
         public const string PluginName = "Mahr MarCom Gauge";
-        public const string Version = "0.6.0";        // first 31 chars are the plug-in's unique ID
+        public const string Version = "0.7.0";        // first 31 chars are the plug-in's unique ID
         public const string MenuPath = "Mahr Gauge\\Mahr Gauge Panel...";   // own top-level menu, as in the CSharpCommands sample
 
         private readonly List<PluginCommand> _commands;
@@ -72,7 +72,7 @@ namespace MahrGauge.Plugin
         // Obsolete since PolyWorks 2022 IR3 (no longer called), kept for the interface.
         public void PlgVersionGet(ref int major, ref int minor, ref int dot)
         {
-            major = 0; minor = 6; dot = 0;
+            major = 0; minor = 7; dot = 0;
         }
 
         public int Load(IIMHost host)
@@ -286,6 +286,8 @@ namespace MahrGauge.Plugin
                 return false;
             }
             string obj = Sequence.Current;
+            if (!SerialAllowed(obj, Hub.Last?.Serial))
+                return false;
             bool ok = ApplyToControl(controls, valueProjectUnits, new[] { obj });
             if (ok)
                 Sequence.Next();
@@ -299,13 +301,61 @@ namespace MahrGauge.Plugin
 
         public GaugeDialogFiller Gauge => _gauge ?? (_gauge = new GaugeDialogFiller(Log.Write));
 
-        private void FillGauge(double value)
+        private void FillGauge(double value, string serial)
         {
             lock (_gaugeLock)
             {
-                try { Gauge.Fill(value, out _); }
+                try
+                {
+                    string obj = Gauge.CurrentObjectName();
+                    if (!string.IsNullOrEmpty(obj) && !SerialAllowed(obj, serial))
+                        return;
+                    Gauge.Fill(value, out _);
+                }
                 catch (Exception ex) { Log.Write("Gauge fill failed: " + ex.Message); }
             }
+        }
+
+        /// <summary>
+        /// Checks the object's "Gauge S/N" custom property (if set) against the serial number of the reading.
+        /// Safe from any thread (the MSCL query runs on the PolyWorks UI thread).
+        /// </summary>
+        public bool SerialAllowed(string objectName, string serial)
+        {
+            string required = RequiredSerial(objectName);
+            if (string.IsNullOrEmpty(required))
+                return true;
+            if (string.Equals(required, serial, StringComparison.OrdinalIgnoreCase))
+            {
+                OnUi(() => _panel?.ShowSerialCheck(true, objectName + ": gauge S/N " + serial + " OK"));
+                return true;
+            }
+            string msg = "WRONG GAUGE for " + objectName + ": needs S/N " + required +
+                         ", got " + (string.IsNullOrEmpty(serial) ? "no S/N" : "S/N " + serial) + ". Value not used.";
+            Log.Write(msg);
+            System.Media.SystemSounds.Hand.Play();
+            OnUi(() => { ShowPanel(); _panel?.ShowSerialCheck(false, msg); });
+            return false;
+        }
+
+        private string RequiredSerial(string objectName)
+        {
+            string prop = Settings.SerialProperty;
+            string body = "TREEVIEW OBJECT PROPERTIES CUSTOM GET ( " + Mscl.Quote(prop) + ", mahr_sn, " + Mscl.Quote(objectName) + " )";
+            IList<string> v = null;
+            string err = null;
+            Action q = () => v = _inspector?.QueryStrings(body, "mahr_sn", out err);
+            if (IsUiThread || _dispatcher == null || !_dispatcher.IsHandleCreated) q();
+            else _dispatcher.Invoke(q);
+            return v != null && v.Count > 0 ? v[0].Trim() : null;   // property missing or empty = no lock
+        }
+
+        /// <summary>Writes the serial number into the "Gauge S/N" property of the selected objects (empty = unlock). UI thread.</summary>
+        public void LockSelection(string serial)
+        {
+            string prop = Settings.SerialProperty;
+            _inspector?.Execute("EDIT OBJECT CUSTOM_PROPERTIES ADD ( { " + Mscl.Quote(prop) + " } )");   // fails harmlessly if it exists
+            ApplyMscl("TREEVIEW OBJECT PROPERTIES CUSTOM ( " + Mscl.Quote(prop) + ", " + Mscl.Quote(serial ?? string.Empty) + " )");
         }
 
         /// <summary>Logs the controls of the open Gauge dialog (diagnostics), off the UI thread.</summary>
@@ -392,7 +442,7 @@ namespace MahrGauge.Plugin
             {
                 double v = ToProjectUnits(r);
                 // UI Automation must not run on the PolyWorks UI thread.
-                ThreadPool.QueueUserWorkItem(_ => FillGauge(v));
+                ThreadPool.QueueUserWorkItem(_ => FillGauge(v, r.Serial));
                 if (_dispatcher != null && _dispatcher.IsHandleCreated)
                     _dispatcher.BeginInvoke((Action)(() => _panel?.ShowReading(r)));
                 return;

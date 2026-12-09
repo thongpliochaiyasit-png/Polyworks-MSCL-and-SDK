@@ -36,3 +36,27 @@ namespace MahrGauge.Core.Tests
         }
     }
 }
+
+namespace MahrGauge.Core.Tests
+{
+    public class SerialTests
+    {
+        [Fact]
+        public void ReadsValueAndSerialFromMarComTextFile()
+        {
+            GaugeReading r = MarComLineParser.Parse("5.76\t4294967295", System.DateTime.Now, 0);
+            Assert.NotNull(r);
+            Assert.Equal(5.76, r.Value, 6);
+            Assert.Equal("4294967295", r.Serial);
+            Assert.Equal("4294967295", r.WithSequence(3).Serial);
+        }
+
+        [Fact]
+        public void PlainValueHasNoSerial()
+        {
+            GaugeReading r = MarComLineParser.Parse("7.49", System.DateTime.Now, 0);
+            Assert.Equal(7.49, r.Value, 6);
+            Assert.Null(r.Serial);
+        }
+    }
+}

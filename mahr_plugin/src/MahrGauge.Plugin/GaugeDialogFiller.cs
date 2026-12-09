@@ -73,6 +73,15 @@ namespace MahrGauge.Plugin
         /// Puts the value in the next empty measured-value field. Returns true when the value was used.
         /// <paramref name="created"/> tells whether Create was pressed (all fields filled).
         /// </summary>
+        /// <summary>Name of the object the open Gauge dialog is measuring (its Name field), or null.</summary>
+        public string CurrentObjectName()
+        {
+            AutomationElement dialog = FindDialog();
+            if (dialog == null) return null;
+            List<AutomationElement> edits = Edits(dialog);
+            return edits.Count > 0 ? GetText(edits[0]).Trim() : null;
+        }
+
         public bool Fill(double value, out bool created)
         {
             created = false;

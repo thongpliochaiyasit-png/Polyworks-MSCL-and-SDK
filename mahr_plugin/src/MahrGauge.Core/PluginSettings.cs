@@ -70,6 +70,9 @@ namespace MahrGauge.Core
         /// <summary>Each value fills PolyWorks' Gauge dialog (Create Measured Component) and presses Create.</summary>
         public bool FillGaugeDialog { get; set; } = true;
 
+        /// <summary>Custom property of measurement objects holding the serial number of the only gauge allowed to measure them.</summary>
+        public string SerialProperty { get; set; } = "Gauge S/N";
+
         public static string DefaultPath =>
             System.IO.Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -127,6 +130,7 @@ namespace MahrGauge.Core
             yield return Kv("AutoApplyToSelection", AutoApplyToSelection ? "true" : "false");
             yield return Kv("OneObjectPerValue", OneObjectPerValue ? "true" : "false");
             yield return Kv("FillGaugeDialog", FillGaugeDialog ? "true" : "false");
+            yield return Kv("SerialProperty", SerialProperty);
         }
 
         private static KeyValuePair<string, string> Kv(string k, string v) => new KeyValuePair<string, string>(k, v ?? string.Empty);
@@ -160,6 +164,7 @@ namespace MahrGauge.Core
                 case "autoapplytoselection": AutoApplyToSelection = ParseBool(value, AutoApplyToSelection); break;
                 case "oneobjectpervalue": OneObjectPerValue = ParseBool(value, OneObjectPerValue); break;
                 case "fillgaugedialog": FillGaugeDialog = ParseBool(value, FillGaugeDialog); break;
+                case "serialproperty": if (value.Trim().Length > 0) SerialProperty = value.Trim(); break;
             }
         }
 

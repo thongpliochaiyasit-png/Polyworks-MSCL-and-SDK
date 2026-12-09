@@ -101,8 +101,18 @@ namespace MahrGauge.Core
             TryParseField(fields[pick], out double v, out LengthUnit u);
             if (u == LengthUnit.Unknown && pick + 1 < fields.Length)
                 u = UnitOf(fields[pick + 1]);
-            return new GaugeReading(v, u, null, trimmed, timestamp, 0);
+            // Instrument serial number: another field made only of digits (at least 4), e.g. "5.76\t4294967295".
+            string serial = null;
+            for (int i = 0; i < fields.Length; i++)
+            {
+                string f = fields[i].Trim();
+                if (i != pick && f.Length >= 4 && SerialPattern.IsMatch(f))
+                    serial = f;
+            }
+            return new GaugeReading(v, u, null, trimmed, timestamp, 0).WithSerial(serial);
         }
+
+        private static readonly Regex SerialPattern = new Regex(@"^\d+$", RegexOptions.CultureInvariant);
 
         private static readonly Regex FieldPattern = new Regex(
             @"^\s*(?<sign>[+-])?\s*(?<num>\d+(?:[.,]\d+)?|[.,]\d+)\s*(?<unit>mm|inch|in|"")?\s*$",
