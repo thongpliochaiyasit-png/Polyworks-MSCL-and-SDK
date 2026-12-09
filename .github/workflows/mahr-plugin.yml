@@ -20,6 +20,23 @@ jobs:
         run: dotnet test mahr_plugin/tests/MahrGauge.Core.Tests -c Release
       # Visual Studio MSBuild runs the sample's RegFreePolyWorksPlugin.targets:
       # TlbExp -> embed type library -> mt.exe manifest -> embed manifest.
+      # TlbExp references PolyWorks' IMPluginLib type library by registration (as on a PC with PolyWorks
+      # installed); without it the coclass would not list IIMPlugin. IIMPlugin.tlb comes from
+      # PolyWorks MS 2026 goodies\PolyWorksSDK\include\PolyWorksSDK\COM.
+      - name: Register PolyWorks IMPluginLib type library
+        shell: pwsh
+        run: |
+          Add-Type -TypeDefinition @"
+          using System; using System.Runtime.InteropServices; using System.Runtime.InteropServices.ComTypes;
+          public static class TlbReg {
+            [DllImport("oleaut32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
+            public static extern void LoadTypeLibEx(string file, int kind, out ITypeLib lib);
+          }
+          "@
+          $tlb = (Resolve-Path mahr_plugin/lib/IIMPlugin.tlb).Path
+          $lib = $null
+          [TlbReg]::LoadTypeLibEx($tlb, 1, [ref]$lib)
+          reg query "HKCR\TypeLib\{F0CFAFA1-0FAD-11D8-93DA-00B0D0224D3A}" /s
       - name: Build registration-free plug-in
         run: msbuild mahr_plugin/src/MahrGauge.Plugin/MahrGauge.Plugin.csproj /restore /p:Configuration=Release /v:m
       - name: Check embedded type library and COM manifest
