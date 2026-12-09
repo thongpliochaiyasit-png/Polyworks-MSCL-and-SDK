@@ -64,6 +64,9 @@ namespace MahrGauge.Core
         /// <summary>Panel: write each received value to the selected objects at once.</summary>
         public bool AutoApplyToSelection { get; set; }
 
+        /// <summary>With AutoApplyToSelection: each value goes to the next selected object instead of all of them.</summary>
+        public bool OneObjectPerValue { get; set; } = true;
+
         public static string DefaultPath =>
             System.IO.Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -119,6 +122,7 @@ namespace MahrGauge.Core
             yield return Kv("DefaultControl", DefaultControl);
             yield return Kv("AutoConnect", AutoConnect ? "true" : "false");
             yield return Kv("AutoApplyToSelection", AutoApplyToSelection ? "true" : "false");
+            yield return Kv("OneObjectPerValue", OneObjectPerValue ? "true" : "false");
         }
 
         private static KeyValuePair<string, string> Kv(string k, string v) => new KeyValuePair<string, string>(k, v ?? string.Empty);
@@ -150,6 +154,7 @@ namespace MahrGauge.Core
                 case "defaultcontrol": DefaultControl = value; break;
                 case "autoconnect": AutoConnect = ParseBool(value, AutoConnect); break;
                 case "autoapplytoselection": AutoApplyToSelection = ParseBool(value, AutoApplyToSelection); break;
+                case "oneobjectpervalue": OneObjectPerValue = ParseBool(value, OneObjectPerValue); break;
             }
         }
 

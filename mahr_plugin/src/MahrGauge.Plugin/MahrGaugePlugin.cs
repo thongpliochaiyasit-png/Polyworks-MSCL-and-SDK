@@ -25,7 +25,7 @@ namespace MahrGauge.Plugin
         public const string ClassGuid = "6B1E0C4A-3D52-4F7B-9A2E-5C8D7F01A3B9";
         public const string ProgIdText = "MahrGauge.PolyWorksPlugin";
         public const string PluginName = "Mahr MarCom Gauge";
-        public const string Version = "0.4.1";        // first 31 chars are the plug-in's unique ID
+        public const string Version = "0.5.0";        // first 31 chars are the plug-in's unique ID
         public const string MenuPath = "Mahr Gauge\\Mahr Gauge Panel...";   // own top-level menu, as in the CSharpCommands sample
 
         private readonly List<PluginCommand> _commands;
@@ -55,6 +55,7 @@ namespace MahrGauge.Plugin
                 new MeasureTriggerCommand(this),
                 new MeasureValuesGetCommand(this),
                 new MeasureControlCommand(this),
+                new MeasureSequenceCommand(this),
                 new PanelCommand(this),
             };
         }
@@ -71,7 +72,7 @@ namespace MahrGauge.Plugin
         // Obsolete since PolyWorks 2022 IR3 (no longer called), kept for the interface.
         public void PlgVersionGet(ref int major, ref int minor, ref int dot)
         {
-            major = 0; minor = 4; dot = 1;
+            major = 0; minor = 5; dot = 0;
         }
 
         public int Load(IIMHost host)
@@ -242,6 +243,59 @@ namespace MahrGauge.Plugin
             }
         }
 
+        /// <summary>Objects measured one by one (each value goes to the next object).</summary>
+        public MeasureSequence Sequence { get; } = new MeasureSequence();
+
+        /// <summary>Objects typed in the panel; when empty, the tree-view selection is used.</summary>
+        public IList<string> ManualObjects { get; set; } = new List<string>();
+
+        /// <summary>The objects to step through: the panel list, else the current tree-view selection.</summary>
+        public IList<string> TargetObjects()
+        {
+            if (ManualObjects.Count > 0)
+                return ManualObjects;
+            return _inspector?.SelectedObjectNames(Log.Write);
+        }
+
+        /// <summary>
+        /// Sends the value to the current object of the sequence and moves to the next one. A different
+        /// selection (or panel list) starts a new sequence from its first object.
+        /// </summary>
+        public bool ApplyToNextObject(IList<string> controls, double valueProjectUnits)
+        {
+            IList<string> targets = TargetObjects();
+            if (targets == null)
+            {
+                Log.Write("Could not read the selected objects; type the object names in the panel (Objects in order).");
+                return false;
+            }
+            if (targets.Count == 0)
+            {
+                Log.Write("No object selected.");
+                return false;
+            }
+            if (!Sequence.IsActive || !Sequence.IsSameList(targets))
+            {
+                Sequence.Start(targets);
+                Log.Write("Step through " + targets.Count + " object(s): " + string.Join(", ", targets));
+            }
+            if (Sequence.IsDone)
+            {
+                Log.Write("All " + Sequence.Objects.Count + " objects already have a value. Press Restart, or select other objects.");
+                _panel?.RefreshSequence();
+                return false;
+            }
+            string obj = Sequence.Current;
+            bool ok = ApplyToControl(controls, valueProjectUnits, new[] { obj });
+            if (ok)
+                Sequence.Next();
+            Log.Write(Sequence.Describe());
+            _panel?.RefreshSequence();
+            return ok;
+        }
+
+        public void RefreshPanelSequence() => _panel?.RefreshSequence();
+
         private bool IsUiThread => _uiThreadId == Thread.CurrentThread.ManagedThreadId;
 
         /// <summary>Runs UI work on the PolyWorks UI thread (now if already there, else queued).</summary>
@@ -307,10 +361,12 @@ namespace MahrGauge.Plugin
                 if (!_waiting && CommandDepth == 0 && !_applying && Settings.AutoApplyToSelection)
                 {
                     IList<string> ctrl = Mscl.SplitNames(Settings.DefaultControl);
-                    if (ctrl.Count > 0)
-                        ApplyToControl(ctrl, ToProjectUnits(r), null);
-                    else
+                    if (ctrl.Count == 0)
                         Log.Write("Auto-apply is on but no control name is set.");
+                    else if (Settings.OneObjectPerValue)
+                        ApplyToNextObject(ctrl, ToProjectUnits(r));
+                    else
+                        ApplyToControl(ctrl, ToProjectUnits(r), null);
                 }
             }));
         }

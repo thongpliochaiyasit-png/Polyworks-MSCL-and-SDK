@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.IO.Ports;
@@ -22,6 +23,12 @@ namespace MahrGauge.Plugin
         private readonly Label _waiting = new Label { Text = "Waiting for gauge…  (Esc = cancel)", AutoSize = true, ForeColor = Color.DarkOrange, Visible = false };
         private readonly TextBox _control = new TextBox { Width = 220 };
         private readonly CheckBox _autoApply = new CheckBox { Text = "Send each value to the selected objects", AutoSize = true };
+        private readonly CheckBox _oneByOne = new CheckBox { Text = "One object per value (step through the selection)", AutoSize = true };
+        private readonly TextBox _objects = new TextBox { Width = 300 };
+        private readonly Label _seq = new Label { AutoSize = true, ForeColor = Color.SteelBlue, Font = new Font("Segoe UI", 10f, FontStyle.Bold) };
+        private readonly Button _seqBack = new Button { Text = "◀ Back", Width = 70 };
+        private readonly Button _seqSkip = new Button { Text = "Skip ▶", Width = 70 };
+        private readonly Button _seqRestart = new Button { Text = "Restart", Width = 70 };
         private readonly Button _applyLast = new Button { Text = "Send last value to selection", Width = 200 };
         private readonly Button _cancel = new Button { Text = "Cancel wait", Width = 100, Visible = false };
 
@@ -47,8 +54,8 @@ namespace MahrGauge.Plugin
             FormBorderStyle = FormBorderStyle.SizableToolWindow;
             StartPosition = FormStartPosition.CenterScreen;
             ShowInTaskbar = false;
-            Size = new Size(480, 640);
-            MinimumSize = new Size(420, 520);
+            Size = new Size(500, 760);
+            MinimumSize = new Size(440, 640);
             Font = new Font("Segoe UI", 9f);
 
             BuildLayout();
@@ -79,7 +86,14 @@ namespace MahrGauge.Plugin
             kbRow.Controls.Add(new Label { Text = "Keyboard input:", AutoSize = true, Margin = new Padding(0, 6, 4, 0) });
             kbRow.Controls.Add(_keyboard);
             kbRow.Controls.Add(new Label { Text = "(click here, then F2 / DATA)", AutoSize = true, ForeColor = Color.Gray, Margin = new Padding(4, 6, 0, 0) });
-            apply.Controls.AddRange(new Control[] { _waiting, kbRow, ctrlRow, _autoApply, btnRow });
+            var objRow = new FlowLayoutPanel { AutoSize = true };
+            objRow.Controls.Add(new Label { Text = "Objects in order:", AutoSize = true, Margin = new Padding(0, 6, 4, 0) });
+            objRow.Controls.Add(_objects);
+            var seqRow = new FlowLayoutPanel { AutoSize = true };
+            seqRow.Controls.AddRange(new Control[] { _seqBack, _seqSkip, _seqRestart, _seq });
+            apply.Controls.AddRange(new Control[] { _waiting, kbRow, ctrlRow, _autoApply, _oneByOne, objRow,
+                new Label { Text = "(empty = objects selected in the tree view; separate names with ';')", AutoSize = true, ForeColor = Color.Gray },
+                seqRow, btnRow });
 
             var settings = new GroupBox { Text = "Settings", Dock = DockStyle.Top, Height = 215 };
             var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, AutoSize = true, Padding = new Padding(4) };
@@ -124,6 +138,16 @@ namespace MahrGauge.Plugin
             _cancel.Click += (s, e) => CancelRequested = true;
             _applyLast.Click += (s, e) => ApplyLast();
             _autoApply.CheckedChanged += (s, e) => { _plugin.Settings.AutoApplyToSelection = _autoApply.Checked; SaveQuietly(); };
+            _oneByOne.CheckedChanged += (s, e) => { _plugin.Settings.OneObjectPerValue = _oneByOne.Checked; SaveQuietly(); };
+            _objects.TextChanged += (s, e) => _plugin.ManualObjects = Mscl.SplitNames(_objects.Text);
+            _seqBack.Click += (s, e) => { _plugin.Sequence.Back(); RefreshSequence(); };
+            _seqSkip.Click += (s, e) => { _plugin.Sequence.Next(); RefreshSequence(); };
+            _seqRestart.Click += (s, e) =>
+            {
+                IList<string> t = _plugin.TargetObjects();
+                if (t != null) _plugin.Sequence.Start(t);
+                RefreshSequence();
+            };
             _control.Leave += (s, e) => { _plugin.Settings.DefaultControl = _control.Text.Trim(); SaveQuietly(); };
             _save.Click += (s, e) => SaveAndReconnect();
             _browse.Click += (s, e) => BrowseFile();
@@ -154,6 +178,8 @@ namespace MahrGauge.Plugin
             _nominal.Text = s.SimulatedNominal.ToString("R", CultureInfo.InvariantCulture);
             _control.Text = s.DefaultControl;
             _autoApply.Checked = s.AutoApplyToSelection;
+            _oneByOne.Checked = s.OneObjectPerValue;
+            RefreshSequence();
         }
 
         private void SaveAndReconnect()
@@ -171,6 +197,7 @@ namespace MahrGauge.Plugin
             if (double.TryParse(_nominal.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double n)) s.SimulatedNominal = n;
             s.DefaultControl = _control.Text.Trim();
             s.AutoApplyToSelection = _autoApply.Checked;
+            s.OneObjectPerValue = _oneByOne.Checked;
             s.AutoConnect = true;
             s.Save(PluginSettings.DefaultPath);
             _plugin.Log.Write("Settings saved to " + PluginSettings.DefaultPath);
@@ -230,6 +257,13 @@ namespace MahrGauge.Plugin
             _connect.Text = on ? "Disconnect" : "Connect";
             _status.Text = (on ? "● Connected  " : "○ Not connected  ") + (_plugin.Hub.Source?.Description ?? string.Empty);
             _status.ForeColor = on ? Color.ForestGreen : Color.Firebrick;
+        }
+
+        public void RefreshSequence()
+        {
+            if (IsDisposed) return;
+            if (InvokeRequired) { BeginInvoke((Action)RefreshSequence); return; }
+            _seq.Text = _plugin.Sequence.Describe();
         }
 
         public void ShowReading(GaugeReading r)

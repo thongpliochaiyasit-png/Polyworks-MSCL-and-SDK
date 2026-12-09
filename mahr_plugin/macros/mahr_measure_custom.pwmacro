@@ -19,3 +19,7 @@ MAHR MEASURE ( v, 60000 )
 MEASURE CONTROL MEASURED ( { "Diameter" }, $v, { "circle 2" } )
 
 MACRO GUIDING_INSTRUCTIONS ( "Off" )
+
+# 3) One value per object, in order: select circle 4 ... circle 8 in the tree view first
+#    (or list them: "circle 4; circle 5; circle 6"). Each DATA press fills the next object. Esc stops.
+MAHR MEASURE SEQUENCE ( "Diameter", "", 60000 )

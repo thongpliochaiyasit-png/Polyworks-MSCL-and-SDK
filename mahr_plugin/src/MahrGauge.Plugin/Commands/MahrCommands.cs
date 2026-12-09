@@ -149,6 +149,56 @@ namespace MahrGauge.Plugin.Commands
         }
     }
 
+    /// <summary>MAHR MEASURE SEQUENCE — one gauge value per object, in order (selection or listed objects).</summary>
+    [ComVisible(true), ClassInterface(ClassInterfaceType.None)]
+    public sealed class MeasureSequenceCommand : PluginCommand
+    {
+        public MeasureSequenceCommand(MahrGaugePlugin p) : base(p) { }
+        public override string Name => "MAHR MEASURE SEQUENCE";
+        public override string Description => "Waits for one Mahr gauge value per object and sets it as the measured value of the control of each object, in order";
+        public override string Note =>
+            "Separate object names with ';'. An empty object list uses the objects selected in the tree view. " +
+            "Press Esc to stop; objects done so far keep their values.";
+        public override IList<ParamSpec> Parameters { get; } = new[]
+        {
+            ParamSpec.In("Control name(s)", EParameterType.E_PARAM_TYPE_STRING, null, string.Empty),
+            ParamSpec.In("Object names in order; empty = selected objects", EParameterType.E_PARAM_TYPE_STRING, null, string.Empty),
+            ParamSpec.In("Timeout period per object (ms); 0 = use the plug-in setting", EParameterType.E_PARAM_TYPE_INTEGER, "0 or greater", 0),
+        };
+
+        internal override ECommandReturnCodes Run(CommandArgs args)
+        {
+            string controls = args.GetString(0, string.Empty);
+            if (string.IsNullOrWhiteSpace(controls)) controls = Plugin.Settings.DefaultControl;
+            IList<string> ctrl = Mscl.SplitNames(controls);
+            if (ctrl.Count == 0) return ECommandReturnCodes.E_CMD_ARG_INVALID_STRING;
+            int timeout = args.GetInt(2, 0);
+            if (timeout < 0) return ECommandReturnCodes.E_CMD_ARG_OUT_OF_RANGE;
+            IList<string> objs = Mscl.SplitNames(args.GetString(1, string.Empty));
+            if (objs.Count == 0) objs = Plugin.TargetObjects();
+            if (objs == null || objs.Count == 0)
+            {
+                Plugin.Log.Write("MAHR MEASURE SEQUENCE: no objects (select them or list them).");
+                return ECommandReturnCodes.E_CMD_FAILED;
+            }
+            Plugin.Sequence.Start(objs);
+            Plugin.ShowPanel();
+            while (!Plugin.Sequence.IsDone)
+            {
+                Plugin.Log.Write(Plugin.Sequence.Describe() + "  - press DATA");
+                Plugin.RefreshPanelSequence();
+                double? v = Plugin.WaitForValue(timeout);
+                if (!v.HasValue) return ECommandReturnCodes.E_CMD_CANCELLED;
+                if (!Plugin.ApplyToControl(ctrl, v.Value, new[] { Plugin.Sequence.Current }))
+                    return ECommandReturnCodes.E_CMD_FAILED;
+                Plugin.Sequence.Next();
+            }
+            Plugin.Log.Write(Plugin.Sequence.Describe());
+            Plugin.RefreshPanelSequence();
+            return ECommandReturnCodes.E_CMD_SUCCEEDED;
+        }
+    }
+
     /// <summary>MAHR PANEL — opens the panel (also a menu item).</summary>
     [ComVisible(true), ClassInterface(ClassInterfaceType.None)]
     public sealed class PanelCommand : PluginCommand
