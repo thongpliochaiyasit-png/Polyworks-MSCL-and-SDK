@@ -1,0 +1,7 @@
+# Commands verified in: PolyWorks|Inspector Command Reference (msl/iminspect_CmdDesc.htm)
+# Lines starting with # are removed by the program before sending to Inspector.
+# {{NAME}} is replaced by a quoted MSCL string (or an array literal) before execution.
+# Used when no Formatted Report is configured: the first one is exported
+MACRO END_ON_ERROR ( "On" )
+DECLARE pwt_reports
+TREEVIEW FORMATTED_REPORT NAME ALL GET ( pwt_reports )

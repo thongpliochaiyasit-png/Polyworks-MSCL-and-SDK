@@ -1,0 +1,7 @@
+# Commands verified in: PolyWorks|Inspector Command Reference (msl/iminspect_CmdDesc.htm)
+# Lines starting with # are removed by the program before sending to Inspector.
+# {{NAME}} is replaced by a quoted MSCL string (or an array literal) before execution.
+# Play Inspection mode: custom sequences that exist in the project
+MACRO END_ON_ERROR ( "On" )
+DECLARE pwt_seqs
+SEQUENCE NAME ALL GET ( pwt_seqs )

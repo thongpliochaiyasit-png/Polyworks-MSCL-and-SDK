@@ -1,0 +1,17 @@
+# Commands verified in: PolyWorks|Inspector Command Reference (msl/iminspect_CmdDesc.htm)
+# Lines starting with # are removed by the program before sending to Inspector.
+# {{NAME}} is replaced by a quoted MSCL string (or an array literal) before execution.
+# Read-only: what the open project contains, used by Settings > "ดึง Project จาก Inspector"
+MACRO END_ON_ERROR ( "Off" )
+DECLARE pwt_tpls
+DECLARE pwt_reports
+DECLARE pwt_data
+DECLARE pwt_views
+DECLARE pwt_agroups
+DECLARE pwt_seqs
+PIECE TEMPLATE NAME ALL GET ( pwt_tpls )
+TREEVIEW FORMATTED_REPORT NAME ALL GET ( pwt_reports )
+TREEVIEW DATA NAME ALL GET ( pwt_data )
+MEASURE CONTROL_VIEW NAME ALL GET ( pwt_views )
+TREEVIEW DATA_ALIGNMENT ALIGNMENT_GROUP NAME ALL GET ( pwt_agroups )
+SEQUENCE NAME ALL GET ( pwt_seqs )

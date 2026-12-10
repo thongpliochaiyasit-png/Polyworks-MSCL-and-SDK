@@ -1,0 +1,9 @@
+# Commands verified in: PolyWorks|Inspector Command Reference (msl/iminspect_CmdDesc.htm)
+# Lines starting with # are removed by the program before sending to Inspector.
+# {{NAME}} is replaced by a quoted MSCL string (or an array literal) before execution.
+# Play Inspection mode: skip Data Object steps (scan already replaced by 03_import_scan, so no
+# "DATA REPLACE FROM_FILE BROWSE" file dialog), then play the sequence without user interface
+MACRO END_ON_ERROR ( "On" )
+{{IGNORE_LINE}}
+PIECE PLAY_INSPECTION OPTIONS DISABLE_INTERFACE ( "On" )
+PIECE PLAY_INSPECTION
