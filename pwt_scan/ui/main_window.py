@@ -480,6 +480,11 @@ class MainWindow(QMainWindow):
         h.addWidget(self.ed_pw_exe, 1)
         h.addWidget(bexe)
         il.addRow("โปรแกรม PolyWorks (.exe)", h)
+        bmac = QPushButton("เปิดโฟลเดอร์ macro สำหรับเปิดหน้าตั้งค่านี้จาก PolyWorks")
+        bmac.setToolTip("PWT_Settings_Inspector.pwmacro / PWT_Settings_WorkspaceManager.pwmacro "
+                        "ลากไปวางใน Custom Tab หรือ Macro Script ของ PolyWorks")
+        bmac.clicked.connect(self._open_macro_folder)
+        il.addRow("Macro PolyWorks", bmac)
         self.ed_macro_dir = QLineEdit()
         b = QPushButton("เลือก…")
         b.clicked.connect(lambda: self._browse_dir(self.ed_macro_dir))
@@ -595,9 +600,9 @@ class MainWindow(QMainWindow):
         t.setItem(r, 11, QTableWidgetItem(pc.alignment_name))
         t.setItem(r, 12, QTableWidgetItem(", ".join(pc.measure_objects)))
         mcb = QComboBox()
-        mcb.addItem("Play Inspection", "play_inspection")
-        mcb.addItem("Extract (MEASURE EXTRACT)", "extract")
-        mcb.setCurrentIndex(1 if pc.measure_method == "extract" else 0)
+        mcb.addItem("Extract (ทดสอบแล้ว)", "extract")
+        mcb.addItem("Play Inspection (ทดลอง)", "play_inspection")
+        mcb.setCurrentIndex(1 if pc.measure_method == "play_inspection" else 0)
         mcb.setToolTip("Play Inspection = ใช้ Sequence ของ Inspector (ข้ามขั้น Data Object เพราะโปรแกรม replace สแกนให้แล้ว)")
         t.setCellWidget(r, 13, mcb)
         t.setItem(r, 14, QTableWidgetItem(pc.sequence_name))
@@ -605,6 +610,22 @@ class MainWindow(QMainWindow):
         return r
 
     OPTIONAL_COLS = (2, 6, 7, 8, 9, 10, 11, 12, 14)
+
+    def _open_macro_folder(self):
+        from ..polyworks_macro import write_launcher_macros
+        files = write_launcher_macros(self.data_dir)
+        if files:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(files[0].parent)))
+        else:
+            QMessageBox.warning(self, "สร้าง macro ไม่ได้", "เขียนไฟล์ macro ไม่ได้")
+
+    def bring_to_front(self, tab: str = "floor"):
+        idx = {"floor": 0, "history": 1, "settings": 2}.get(tab, 0)
+        self.tabs.setCurrentIndex(idx)
+        self.setWindowState((self.windowState() & ~Qt.WindowMinimized) | Qt.WindowActive)
+        self.show()
+        self.raise_()
+        self.activateWindow()
 
     def _show_optional_cols(self, on: bool):
         for c in self.OPTIONAL_COLS:
@@ -794,7 +815,7 @@ class MainWindow(QMainWindow):
                 import_format=self._cell(t, r, 8), data_object=self._cell(t, r, 9),
                 alignment_group=self._cell(t, r, 10), alignment_name=self._cell(t, r, 11),
                 measure_objects=[o.strip() for o in self._cell(t, r, 12).split(",") if o.strip()],
-                measure_method=(t.cellWidget(r, 13).currentData() if t.cellWidget(r, 13) else "play_inspection"),
+                measure_method=(t.cellWidget(r, 13).currentData() if t.cellWidget(r, 13) else "extract"),
                 sequence_name=self._cell(t, r, 14)))
         cfg.projects = projects
         return cfg

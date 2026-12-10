@@ -19,6 +19,8 @@ def _crash_log(data_dir, text: str) -> Path:
 def main():
     ap = argparse.ArgumentParser(prog="pwt_scan")
     ap.add_argument("--data-dir", help="folder for config.json and history.db (default %%APPDATA%%\\PWTScanProcessing)")
+    ap.add_argument("--show", choices=["floor", "history", "settings"], default="",
+                    help="tab to show (used by the PolyWorks macro); an already running window is brought to front")
     args = ap.parse_args()
     try:
         _run(args)
@@ -44,8 +46,20 @@ def _run(args):
         f.setFamily("Leelawadee UI")   # Thai-capable UI font shipped with Windows
     f.setPointSize(10)
     app.setFont(f)
+    from .single_instance import SingleInstance
+    inst = SingleInstance("PWTScanProcessing")
+    if inst.notify_running(args.show or "floor"):
+        return                       # the running window was brought to front
     w = MainWindow(Path(args.data_dir) if args.data_dir else None)
+    inst.listen(w.bring_to_front)
     w.show()
+    if args.show:
+        w.bring_to_front(args.show)
+    try:
+        from .polyworks_macro import write_launcher_macros
+        w.launcher_macros = write_launcher_macros(w.data_dir)
+    except Exception as e:           # never block start-up
+        print(f"สร้าง macro สำหรับ PolyWorks ไม่ได้: {e}", file=sys.stderr)
     sys.exit(app.exec())
 
 

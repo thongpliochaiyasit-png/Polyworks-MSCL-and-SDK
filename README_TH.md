@@ -73,3 +73,16 @@ tests/                      ชุดทดสอบตามข้อ 7 (รั
 ```
 
 เธรดหน้าจอ เธรดเฝ้าโฟลเดอร์ และเธรดสั่ง Inspector แยกจากกัน หน้าจอและปุ่มหยุดจึงยังตอบสนองได้ระหว่างที่ Inspector ทำงาน
+
+## เปิดหน้าตั้งค่าจาก PolyWorks (0.5.0)
+
+ทุกครั้งที่เปิดโปรแกรม จะสร้างไฟล์ macro ไว้ในโฟลเดอร์ `polyworks_macros\` ข้างโปรแกรม (กดปุ่ม "เปิดโฟลเดอร์ macro…" ในแท็บตั้งค่าได้)
+- `PWT_Settings_WorkspaceManager.pwmacro` ใช้ใน Workspace Manager (`SYSTEM COMMAND EXEC ASYNC`)
+- `PWT_Settings_Inspector.pwmacro` ใช้ใน Inspector (`MACRO EXEC REMOTE_COMMAND` ส่งคำสั่งเดียวกันไปที่ Workspace Manager)
+ลากไฟล์ไปวางใน Custom Tab ของ PolyWorks เพื่อให้กดปุ่มเดียวแล้วเปิดหน้าตั้งค่า ถ้าโปรแกรมเปิดอยู่แล้วจะดึงหน้าต่างเดิมขึ้นมา (เปิดได้ทีละหนึ่งหน้าต่าง)
+
+## PDF Report
+
+- โฟลเดอร์ที่เก็บ PDF: แท็บตั้งค่า → "PDF Reports"
+- Formatted Report ที่ส่งออก: ติ๊ก "แสดงช่องเพิ่มเติม" → คอลัมน์ "Formatted Report" (ว่าง = Report อันแรกใน Project)
+- ชื่อไฟล์: `<ชื่อ Piece>_<รหัสชิ้นงาน>.pdf` เช่น `IMPart_20261210_081555_SN001.pdf` ถ้าชื่อซ้ำจะเติมเลขต่อท้าย ไม่เขียนทับ

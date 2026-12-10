@@ -281,7 +281,7 @@ def test_import_replaces_existing_data_object():
     sent = "\n".join(fake.scripts)
     assert 'TREEVIEW OBJECT SELECT ( { "IMPart.stl" }, "On" )' in sent
     assert re.search(r'FILE IMPORT_DATA POLYGONAL_MODEL \( ".*", "stl", "IMPart.stl" \)', sent)
-    assert sent.rstrip().endswith("PIECE PLAY_EXTRACTION")
+    assert "PIECE PLAY_EXTRACTION\r\n" not in sent
 
 
 def test_import_added_as_new_object_is_moved_into_target():
@@ -296,7 +296,7 @@ def test_import_added_as_new_object_is_moved_into_target():
     assert 'EDIT OBJECT DELETE ( { "IMPart.stl (2)" } )' in sent
     assert fake.data_objects == ["IMPart.stl"]
     assert "DATA REPLACE FROM_SELECTED_ELEMENTS" in a.notes[0]
-    assert fake.scripts[-1].rstrip().endswith("PIECE PLAY_EXTRACTION")
+
 
 
 def test_import_not_replaced_is_detected_by_source_file():
@@ -384,6 +384,7 @@ class PlayCC(FakeCC):
 
 
 def _play_inspector(fake, **kw):
+    kw.setdefault("measure_method", "play_inspection")
     cfg = AppConfig(projects=[ProjectConfig("PumpCover", piece_template="PT", **kw)])
     a = ComInspector(cfg, session_factory=lambda job: CommandCenter(fake))
     j = job()
@@ -503,3 +504,28 @@ def test_workspace_projects_lists_names(monkeypatch):
             return wmcc
 
     assert pc.workspace_projects(WM(), r"C:\W\a.pwk") == ["IMPart", "ThrottleBody"]
+
+
+
+def test_measure_aligns_extracts_then_play_extraction():
+    class AlignCC(FakeCC):
+        def ScriptExecuteFromBuffer(self, script, args):
+            rc = super().ScriptExecuteFromBuffer(script, args)
+            if "ALIGNMENT_GROUP NAME ALL GET" in script:
+                self.vars["pwt_agroups"] = ["alignment group 1"]
+            if "ALIGN DATA_ALIGNMENT ACTIVE GET" in script:
+                self.vars["pwt_align"] = ["best-fit to ref 1"]
+            if "TREEVIEW COMPARISON_POINT NAME ALL GET" in script:
+                self.vars["pwt_feats"], self.vars["pwt_cpts"] = ["circle 1"], ["surf pt 1"]
+            return rc
+    cfg = AppConfig(projects=[ProjectConfig("PumpCover", piece_template="PT")])     # nothing configured
+    fake = AlignCC()
+    a = ComInspector(cfg, session_factory=lambda job: CommandCenter(fake))
+    j = job()
+    a.open_project(j)
+    a.measure(j)
+    sent = "\n".join(fake.scripts)
+    i_align = sent.index('ALIGN DATA_ALIGNMENT ACTIVE ( "alignment group 1", "best-fit to ref 1", "Off" )')
+    i_extract = sent.index('MEASURE EXTRACT MEASURED ( { "circle 1", "surf pt 1" } )')
+    assert i_align < i_extract
+    assert fake.scripts[-1].rstrip().endswith("PIECE PLAY_EXTRACTION")

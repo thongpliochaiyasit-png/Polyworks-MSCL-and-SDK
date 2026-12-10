@@ -1,0 +1,7 @@
+# Commands verified in: PolyWorks|Inspector Command Reference (msl/iminspect_CmdDesc.htm)
+# Lines starting with # are removed by the program before sending to Inspector.
+# {{NAME}} is replaced by a quoted MSCL string (or an array literal) before execution.
+# Used when no alignment is configured: data alignment groups of the piece
+MACRO END_ON_ERROR ( "Off" )
+DECLARE pwt_agroups
+TREEVIEW DATA_ALIGNMENT ALIGNMENT_GROUP NAME ALL GET ( pwt_agroups )

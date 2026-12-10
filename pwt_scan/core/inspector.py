@@ -187,6 +187,8 @@ STEP_MACROS = {
     "data_info": "03b_data_info.pwmacro",
     "move_into_target": "03c_move_into_target.pwmacro",
     "play_extraction": "03d_play_extraction.pwmacro",
+    "list_alignment_groups": "04c_list_alignment_groups.pwmacro",
+    "active_alignment": "04d_active_alignment.pwmacro",
     "measure": "04_measure.pwmacro",
     "list_sequences": "04p_list_sequences.pwmacro",
     "create_sequence": "04q_create_sequence.pwmacro",
@@ -409,7 +411,6 @@ class ComInspector(InspectorAdapter):
             info = self._run("data_info", job, {"OBJECT": msl_str(target)})
             if _int(_first(info, "pwt_pts")) == 0:
                 raise StepError(f"Data Object '{target}' ไม่มีจุดข้อมูลหลังย้าย")
-            self._play_extraction(job)
             return
         info = self._run("data_info", job, {"OBJECT": msl_str(target)})
         src = (_first(info, "pwt_src") or "").strip()
@@ -417,29 +418,46 @@ class ComInspector(InspectorAdapter):
             raise StepError(f"Data Object '{target}' ยังเป็นข้อมูลจากไฟล์ '{src}' ไม่ใช่สแกนใหม่ "
                             f"'{scan_path}' (Inspector ไม่ได้ replace)")
         self.notes.append(f"replace '{target}' แล้ว: ไฟล์ {src or '?'}, {_first(info, 'pwt_pts') or '?'} จุด")
-        self._play_extraction(job)
 
     def _play_extraction(self, job):
         """User requirement: always PIECE PLAY_EXTRACTION after the scan data was replaced."""
         self._run("play_extraction", job)
-        self.notes.append("PIECE PLAY_EXTRACTION หลัง replace ข้อมูลแล้ว")
+        self.notes.append("PIECE PLAY_EXTRACTION หลัง align แล้ว")
+
+    def _alignment(self, job) -> tuple[str, str]:
+        """Configured alignment, else the active alignment of the first data alignment group."""
+        p = self._project(job)
+        if p.alignment_group and p.alignment_name:
+            return p.alignment_group, p.alignment_name
+        groups = _strs(self._run("list_alignment_groups", job), "pwt_agroups")
+        group = p.alignment_group or (groups[0] if groups else "")
+        if not group:
+            return "", ""
+        name = (_first(self._run("active_alignment", job, {"GROUP": msl_str(group)}), "pwt_align") or "").strip()
+        if name:
+            self.notes.append(f"ใช้ Alignment ที่ active อยู่: '{group}' / '{name}'")
+        return (group, name) if name else ("", "")
 
     def measure(self, job):
+        """replace (done) -> align -> extract -> PIECE PLAY_EXTRACTION, like the user's Command History."""
         p = self._project(job)
-        if (p.measure_method or "play_inspection") == "play_inspection":
-            self.play_inspection(job)
-            return
-        objects = [o for o in p.measure_objects if o.strip()]
-        if not objects:
-            cc = self._run("list_measure_objects", job)
-            objects = cc.var_strs("pwt_feats") + cc.var_strs("pwt_cpts")
-        if not objects:
-            raise StepError("ไม่พบ Feature หรือ Comparison Point ที่จะวัดใน Project")
-        align = ""
-        if p.alignment_group and p.alignment_name:
-            align = f'ALIGN DATA_ALIGNMENT ACTIVE ( {msl_str(p.alignment_group)}, {msl_str(p.alignment_name)}, "Off" )'
-        self._run("measure", job, {"ALIGN_LINE": align,
-                                   "OBJECTS": "{ " + ", ".join(msl_str(o) for o in objects) + " }"})
+        if p.measure_method == "play_inspection":
+            self.play_inspection(job)          # the sequence contains its own alignment step
+        else:
+            group, name = self._alignment(job)
+            align = (f'ALIGN DATA_ALIGNMENT ACTIVE ( {msl_str(group)}, {msl_str(name)}, "Off" )'
+                     if group and name else "")
+            if not align:
+                self.notes.append("ไม่พบ Alignment ให้สั่ง align ก่อนวัด")
+            objects = [o for o in p.measure_objects if o.strip()]
+            if not objects:
+                cc = self._run("list_measure_objects", job)
+                objects = cc.var_strs("pwt_feats") + cc.var_strs("pwt_cpts")
+            if not objects:
+                raise StepError("ไม่พบ Feature หรือ Comparison Point ที่จะวัดใน Project")
+            self._run("measure", job, {"ALIGN_LINE": align,
+                                       "OBJECTS": "{ " + ", ".join(msl_str(o) for o in objects) + " }"})
+        self._play_extraction(job)
 
     DEFAULT_SEQUENCE = "PWT Auto Sequence"
 

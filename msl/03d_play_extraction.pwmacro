@@ -1,7 +1,7 @@
 # Commands verified in: PolyWorks|Inspector Command Reference (msl/iminspect_CmdDesc.htm)
 # Lines starting with # are removed by the program before sending to Inspector.
 # {{NAME}} is replaced by a quoted MSCL string (or an array literal) before execution.
-# Run after EVERY data replace (user requirement 10 Dec 2026): extract all unmeasured objects
-# that use the Extract measurement method from the new scan data.
+# After measuring: extract every object that is still unmeasured (Extract measurement method).
+# Runs AFTER the alignment so extraction uses aligned data (user requirement: always play extraction).
 MACRO END_ON_ERROR ( "On" )
 PIECE PLAY_EXTRACTION
