@@ -19,6 +19,7 @@ IMWorkspaceManager_i.c / the registry). It is a setting; tools/inspector_probe.p
 """
 from __future__ import annotations
 
+import os
 import sys
 import threading
 
@@ -199,7 +200,45 @@ class CommandCenter:
         return [self.var_str(name, i) for i in range(1, n + 1)]
 
 
-def connect_workspace_manager(class_id: str):
+def _launch_polyworks(pwk_path: str, exe: str) -> None:
+    import os
+    import subprocess
+    if exe:
+        subprocess.Popen([exe, pwk_path] if pwk_path else [exe])
+    elif pwk_path:
+        os.startfile(pwk_path)                     # type: ignore[attr-defined]  (Windows file association)
+    else:
+        raise ComError("PolyWorks ปิดอยู่ และไม่ได้ระบุไฟล์ Workspace (.pwk) หรือโปรแกรม PolyWorks ให้เปิด")
+
+
+def connect_workspace_manager(class_id: str, launch_pwk: str | None = None, exe: str = "",
+                              timeout_s: float = 180.0, on_wait=None):
+    """Connect to the running Workspace Manager. When launch_pwk is given (not None) and PolyWorks is not
+    running, open the workspace with PolyWorks and wait for it instead of COM-activating a new server."""
+    import time
+    if AVAILABLE and class_id and launch_pwk is not None:
+        ensure_com_thread()
+        try:
+            return comtypes.client.GetActiveObject(class_id, interface=IIMWorkspaceManager2)
+        except OSError:
+            pass
+        if not os.path.exists(launch_pwk or "") and not exe:
+            raise ComError(f"PolyWorks ปิดอยู่ และไม่พบไฟล์ Workspace '{launch_pwk}' ที่จะเปิด")
+        try:
+            _launch_polyworks(launch_pwk, exe)
+        except OSError as e:
+            raise ComError(f"เปิด PolyWorks ไม่ได้: {e}") from e
+        deadline = time.monotonic() + timeout_s
+        while time.monotonic() < deadline:
+            time.sleep(3)
+            if on_wait:
+                on_wait()
+            try:
+                return comtypes.client.GetActiveObject(class_id, interface=IIMWorkspaceManager2)
+            except OSError:
+                continue
+        raise ComError(f"เปิด '{launch_pwk}' แล้ว แต่รอ PolyWorks ({class_id}) เกิน {int(timeout_s)} วินาที "
+                       "ตรวจว่าไฟล์ .pwk เปิดด้วย PolyWorks 2026 หรือระบุโปรแกรม PolyWorks ในตั้งค่า")
     if not AVAILABLE:
         raise ComError(f"เชื่อม COM ไม่ได้: {_IMPORT_ERROR} (ติดตั้งด้วย pip install comtypes)")
     if not class_id:

@@ -1,0 +1,16 @@
+# Commands verified in: PolyWorks|Inspector Command Reference (msl/iminspect_CmdDesc.htm)
+# Lines starting with # are removed by the program before sending to Inspector.
+# {{NAME}} is replaced by a quoted MSCL string (or an array literal) before execution.
+# Fallback when FILE IMPORT_DATA added the scan as a NEW data object instead of replacing:
+# move all its elements into the existing data object (DATA REPLACE FROM_SELECTED_ELEMENTS, no file dialog),
+# then delete the emptied new object. CONFIRM_AT_REPLACEMENT Off avoids the alignment-group confirmation window.
+MACRO END_ON_ERROR ( "On" )
+DATA REPLACE OPTIONS ALIGNMENT_GROUP CONFIRM_AT_REPLACEMENT ( "Off" )
+SELECT ELEMENTS NONE
+TREEVIEW OBJECT SELECT NONE
+TREEVIEW OBJECT_ELEMENTS SELECT ALL ( { {{NEW_OBJECT}} } )
+TREEVIEW OBJECT SELECT ( { {{TARGET}} }, "On" )
+DATA REPLACE FROM_SELECTED_ELEMENTS ( "Move", {{TARGET}} )
+SELECT ELEMENTS NONE
+TREEVIEW OBJECT SELECT NONE
+EDIT OBJECT DELETE ( { {{NEW_OBJECT}} } )

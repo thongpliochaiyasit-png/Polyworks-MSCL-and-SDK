@@ -184,6 +184,8 @@ STEP_MACROS = {
     "set_serial": "02b_set_serial.pwmacro",
     "import_scan": "03_import_scan.pwmacro",
     "list_data": "03a_list_data.pwmacro",
+    "data_info": "03b_data_info.pwmacro",
+    "move_into_target": "03c_move_into_target.pwmacro",
     "measure": "04_measure.pwmacro",
     "list_sequences": "04p_list_sequences.pwmacro",
     "create_sequence": "04q_create_sequence.pwmacro",
@@ -216,6 +218,13 @@ def _default_macro_dir() -> Path:
     if getattr(sys, "frozen", False):                      # PyInstaller build
         return Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent)) / "msl"
     return Path(__file__).resolve().parents[2] / "msl"
+
+
+def _int(v) -> int | None:
+    try:
+        return int(float(v))
+    except (TypeError, ValueError):
+        return None
 
 
 def _strs(cc, var: str) -> list[str]:
@@ -300,11 +309,19 @@ class ComInspector(InspectorAdapter):
                 return p
         raise StepError(f"ไม่พบการตั้งค่า Project '{job.project_name}'")
 
+    def _abort_wait_if_cancelled(self):
+        if self.cancel_requested:
+            from .polyworks_com import ComError
+            raise ComError("ผู้ใช้สั่ง Stop ระหว่างรอ PolyWorks เปิด")
+
     def _com_session(self, job: Job):
         from . import polyworks_com as pc
         try:
             if self._wm is None:
-                self._wm = pc.connect_workspace_manager(self.cfg.workspace_manager_class)
+                launch = (job.project_ref or "") if self.cfg.start_module_if_needed else None
+                self._wm = pc.connect_workspace_manager(self.cfg.workspace_manager_class, launch,
+                                                        self.cfg.polyworks_exe, self.cfg.launch_timeout_s,
+                                                        on_wait=self._abort_wait_if_cancelled)
             return pc.inspector_command_center(self._wm, job.project_ref, job.project_name,
                                                self.cfg.start_module_if_needed)
         except pc.ComError as e:
@@ -375,9 +392,26 @@ class ComInspector(InspectorAdapter):
                                        "IMPORT_FORMAT": msl_str(fmt), "DATA_OBJECT": msl_str(target)})
         after = self._run("list_data", job).var_strs("pwt_data")
         added = [n for n in after if n not in before]
-        if added or len(after) > len(before):
-            raise StepError(f"สแกนถูกนำเข้าเป็น Data Object ใหม่ ({', '.join(added) or 'จำนวนเพิ่มขึ้น'}) "
-                            f"แทนการ replace '{target}' จึงหยุดงานนี้ไว้")
+        if added:
+            # IR6 run 1: the scan came in as "IMPart.stl (2)". Move its points into the existing object.
+            if len(added) != 1:
+                raise StepError(f"นำเข้าแล้วได้ Data Object ใหม่หลายตัว ({', '.join(added)}) จึงหยุดงานนี้ไว้")
+            self.notes.append(f"FILE IMPORT_DATA เพิ่ม '{added[0]}' แทนการ replace จึงย้ายข้อมูลเข้า '{target}' "
+                              f"ด้วย DATA REPLACE FROM_SELECTED_ELEMENTS แล้วลบ '{added[0]}'")
+            self._run("move_into_target", job, {"NEW_OBJECT": msl_str(added[0]), "TARGET": msl_str(target)})
+            final = self._run("list_data", job).var_strs("pwt_data")
+            if [n for n in final if n not in before]:
+                raise StepError(f"ย้ายข้อมูลเข้า '{target}' แล้ว แต่ยังมี Data Object เกิน: {', '.join(final)}")
+            info = self._run("data_info", job, {"OBJECT": msl_str(target)})
+            if _int(_first(info, "pwt_pts")) == 0:
+                raise StepError(f"Data Object '{target}' ไม่มีจุดข้อมูลหลังย้าย")
+            return
+        info = self._run("data_info", job, {"OBJECT": msl_str(target)})
+        src = (_first(info, "pwt_src") or "").strip()
+        if src and os.path.normcase(os.path.abspath(src)) != os.path.normcase(os.path.abspath(scan_path)):
+            raise StepError(f"Data Object '{target}' ยังเป็นข้อมูลจากไฟล์ '{src}' ไม่ใช่สแกนใหม่ "
+                            f"'{scan_path}' (Inspector ไม่ได้ replace)")
+        self.notes.append(f"replace '{target}' แล้ว: ไฟล์ {src or '?'}, {_first(info, 'pwt_pts') or '?'} จุด")
 
     def measure(self, job):
         p = self._project(job)

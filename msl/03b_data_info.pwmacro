@@ -1,0 +1,9 @@
+# Commands verified in: PolyWorks|Inspector Command Reference (msl/iminspect_CmdDesc.htm)
+# Lines starting with # are removed by the program before sending to Inspector.
+# {{NAME}} is replaced by a quoted MSCL string (or an array literal) before execution.
+# Read-only: source file and point count of one data object (to prove the scan really replaced it)
+MACRO END_ON_ERROR ( "Off" )
+DECLARE pwt_src
+DECLARE pwt_pts
+TREEVIEW DATA PROPERTIES SOURCE_FILE PATH GET ( {{OBJECT}}, pwt_src )
+TREEVIEW DATA PROPERTIES NB_POINTS GET ( pwt_pts, {{OBJECT}} )

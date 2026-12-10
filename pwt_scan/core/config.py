@@ -66,7 +66,9 @@ class InspectorConfig:
     workspace_manager_class: str = "InnovMetric.PolyWorks.WorkspaceManager.26"
     macro_dir: str = ""             # folder with step macros (defaults to ./msl)
     serial_property: str = ""       # customizable piece property that receives the serial (empty = skip)
-    start_module_if_needed: bool = True   # IIMWorkspaceManager2::ModuleStart when the project is not open
+    start_module_if_needed: bool = True   # open PolyWorks (if closed) + ModuleStart when the project is not open
+    polyworks_exe: str = ""         # program used to open the .pwk when PolyWorks is closed; empty = Windows file association
+    launch_timeout_s: float = 180.0  # wait for the Workspace Manager after launching PolyWorks
     polyworks_version: str = "PolyWorks 2026 IR6"   # version in use (confirmed by user) - recorded with every real result
 
 

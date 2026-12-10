@@ -30,7 +30,7 @@
     "workspace_manager_class": "InnovMetric.PolyWorks.WorkspaceManager.26",
     "macro_dir": "",
     "serial_property": "Serial number",
-    "start_module_if_needed": false,
+    "start_module_if_needed": true,
     "polyworks_version": "PolyWorks 2026 IR6 (build 3498)"
   }
 }

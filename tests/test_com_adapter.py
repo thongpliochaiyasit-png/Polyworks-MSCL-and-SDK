@@ -18,6 +18,7 @@ class FakeCC:
     def __init__(self, fail_on=None):
         self.scripts, self.vars, self.fail_on = [], {}, fail_on
         self.data_objects, self.import_adds = ["IMPart.stl"], False
+        self.source = ""
         self.templates, self.props, self.piece_new_ok = ["PT Scan", "PT"], ["Serial Number"], True
 
     def ScriptExecuteFromBuffer(self, script, args):
@@ -32,6 +33,11 @@ class FakeCC:
                              pwt_m1=[""] if self.piece_new_ok else ["Piece template not found"])
         if "PIECE PROPERTIES CUSTOMIZABLE (" in script:
             self.vars.update(pwt_e1=["No Error"])
+        m = re.search(r'EDIT OBJECT DELETE \( \{ "([^"]+)" \} \)', script)
+        if m and m.group(1) in self.data_objects:
+            self.data_objects.remove(m.group(1))
+        if "TREEVIEW DATA PROPERTIES SOURCE_FILE PATH GET" in script:
+            self.vars.update(pwt_src=[self.source], pwt_pts=["1000"])
         if "TREEVIEW DATA NAME ALL GET" in script:
             self.vars["pwt_data"] = list(self.data_objects)
         if "FILE IMPORT_DATA POLYGONAL_MODEL" in script and self.import_adds:
@@ -181,6 +187,11 @@ class EmptyViewCC(FakeCC):
                              pwt_m1=[""] if self.piece_new_ok else ["Piece template not found"])
         if "PIECE PROPERTIES CUSTOMIZABLE (" in script:
             self.vars.update(pwt_e1=["No Error"])
+        m = re.search(r'EDIT OBJECT DELETE \( \{ "([^"]+)" \} \)', script)
+        if m and m.group(1) in self.data_objects:
+            self.data_objects.remove(m.group(1))
+        if "TREEVIEW DATA PROPERTIES SOURCE_FILE PATH GET" in script:
+            self.vars.update(pwt_src=[self.source], pwt_pts=["1000"])
         if "TREEVIEW DATA NAME ALL GET" in script:
             self.vars["pwt_data"] = list(self.data_objects)
         if "FILE IMPORT_DATA POLYGONAL_MODEL" in script and self.import_adds:
@@ -272,12 +283,26 @@ def test_import_replaces_existing_data_object():
     assert re.search(r'FILE IMPORT_DATA POLYGONAL_MODEL \( ".*", "stl", "IMPart.stl" \)', sent)
 
 
-def test_import_added_as_new_object_is_an_error():
+def test_import_added_as_new_object_is_moved_into_target():
     a, fake, _ = make()
     fake.import_adds = True
     j = job()
     a.open_project(j)
-    with pytest.raises(StepError, match=r"IMPart.stl \(2\)"):
+    a.import_scan(j, r"C:\scan\PumpCover (1).stl")
+    sent = "\n".join(fake.scripts)
+    assert 'TREEVIEW OBJECT_ELEMENTS SELECT ALL ( { "IMPart.stl (2)" } )' in sent
+    assert 'DATA REPLACE FROM_SELECTED_ELEMENTS ( "Move", "IMPart.stl" )' in sent
+    assert 'EDIT OBJECT DELETE ( { "IMPart.stl (2)" } )' in sent
+    assert fake.data_objects == ["IMPart.stl"]
+    assert "DATA REPLACE FROM_SELECTED_ELEMENTS" in a.notes[0]
+
+
+def test_import_not_replaced_is_detected_by_source_file():
+    a, fake, _ = make()
+    fake.source = r"C:\old\IMPart.stl"
+    j = job()
+    a.open_project(j)
+    with pytest.raises(StepError, match="ไม่ได้ replace"):
         a.import_scan(j, r"C:\scan\PumpCover (1).stl")
 
 

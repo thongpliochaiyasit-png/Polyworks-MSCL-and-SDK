@@ -471,8 +471,16 @@ class MainWindow(QMainWindow):
         self.ed_serial_prop = QLineEdit()
         self.ed_serial_prop.setPlaceholderText("ชื่อ Customizable Piece Property ที่เก็บ Serial (เว้นว่าง = ไม่ส่ง Serial เข้า Inspector)")
         il.addRow("Piece Property สำหรับ Serial", self.ed_serial_prop)
-        self.chk_start_module = QCheckBox("เปิด Inspector ให้อัตโนมัติถ้า Project ยังไม่ได้เปิด (ModuleStart)")
+        self.chk_start_module = QCheckBox("เปิด PolyWorks, Workspace และ Project ให้อัตโนมัติ ถ้ายังไม่ได้เปิด")
         il.addRow("", self.chk_start_module)
+        self.ed_pw_exe = QLineEdit()
+        self.ed_pw_exe.setPlaceholderText("ว่าง = เปิดไฟล์ .pwk ด้วยโปรแกรมที่ Windows ตั้งไว้ (ควรเป็น PolyWorks 2026)")
+        bexe = QPushButton("เลือก…")
+        bexe.clicked.connect(self._browse_pw_exe)
+        h = QHBoxLayout()
+        h.addWidget(self.ed_pw_exe, 1)
+        h.addWidget(bexe)
+        il.addRow("โปรแกรม PolyWorks (.exe)", h)
         self.ed_macro_dir = QLineEdit()
         b = QPushButton("เลือก…")
         b.clicked.connect(lambda: self._browse_dir(self.ed_macro_dir))
@@ -675,6 +683,12 @@ class MainWindow(QMainWindow):
         if r >= 0:
             self.tbl_proj.removeRow(r)
 
+    def _browse_pw_exe(self):
+        f, _ = QFileDialog.getOpenFileName(self, "เลือกโปรแกรม PolyWorks 2026", r"C:\Program Files\InnovMetric",
+                                           "โปรแกรม (*.exe)")
+        if f:
+            self.ed_pw_exe.setText(f)
+
     def _browse_proj_ref(self):
         r = self.tbl_proj.currentRow()
         if r < 0:
@@ -702,6 +716,7 @@ class MainWindow(QMainWindow):
         cfg.inspector.workspace_manager_class = self.ed_runner.text().strip()
         cfg.inspector.serial_property = self.ed_serial_prop.text().strip()
         cfg.inspector.start_module_if_needed = self.chk_start_module.isChecked()
+        cfg.inspector.polyworks_exe = self.ed_pw_exe.text().strip()
         cfg.inspector.macro_dir = self.ed_macro_dir.text().strip()
         cfg.inspector.polyworks_version = self.ed_pw_version.text().strip()
         projects = []
@@ -735,6 +750,7 @@ class MainWindow(QMainWindow):
         self.ed_runner.setText(c.inspector.workspace_manager_class)
         self.ed_serial_prop.setText(c.inspector.serial_property)
         self.chk_start_module.setChecked(c.inspector.start_module_if_needed)
+        self.ed_pw_exe.setText(c.inspector.polyworks_exe)
         self.ed_macro_dir.setText(c.inspector.macro_dir)
         self.ed_pw_version.setText(c.inspector.polyworks_version)
         self.tbl_proj.setRowCount(0)

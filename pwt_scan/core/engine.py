@@ -423,7 +423,8 @@ class Engine:
                 write_reason(m, [f"ไฟล์: {job.original_name}", f"Project: {job.project_name}",
                                  f"Piece: {job.piece_name}", f"ขั้นที่ล้มเหลว: {step}",
                                  f"สาเหตุ: {reason}", f"ขั้นที่ทำสำเร็จล่าสุด: {H.CP_LABEL[job.checkpoint]}",
-                                 f"เวลา: {H.now_iso()}"])
+                                 f"เวลา: {H.now_iso()}", "", "บันทึกงาน:"]
+                             + [f"  {at}  {text}" for at, text in self.h.events(job.id)[-40:]])
                 moved = str(m)
             except OSError as e:
                 reason += f" | ย้ายไฟล์ไป Issues ไม่ได้: {e}"
