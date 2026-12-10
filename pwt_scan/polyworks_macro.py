@@ -11,12 +11,12 @@ HEADER = ['version "7.0"', "#", "# Opens PWT Scan Processing on the Settings tab
 
 def _launch_command() -> tuple[str, list[str]]:
     if getattr(sys, "frozen", False):                      # PyInstaller exe
-        return sys.executable, ["--show", "settings"]
+        return sys.executable, ["--detach", "--show", "settings"]
     exe = Path(sys.executable)
     pyw = exe.with_name("pythonw.exe")
     program = str(pyw if pyw.exists() else exe)
     launch = Path(__file__).resolve().parents[1] / "launch.py"
-    return program, [str(launch), "--show", "settings"]
+    return program, [str(launch), "--detach", "--show", "settings"]
 
 
 def _q(v: str) -> str:
@@ -44,7 +44,14 @@ def write_launcher_macros(*folders) -> list[Path]:
             d.mkdir(parents=True, exist_ok=True)
             for name, text in macro_texts().items():
                 f = d / name
-                f.write_text(text, encoding="utf-8")
+                # write only when changed: PolyWorks asks "modified by another application, reload?" otherwise
+                try:
+                    same = f.read_bytes() == text.encode("utf-8")
+                except OSError:
+                    same = False
+                if not same:
+                    with open(f, "w", encoding="utf-8", newline="") as fh:
+                        fh.write(text)
                 written.append(f)
         except OSError:
             continue

@@ -21,7 +21,13 @@ def main():
     ap.add_argument("--data-dir", help="folder for config.json and history.db (default %%APPDATA%%\\PWTScanProcessing)")
     ap.add_argument("--show", choices=["floor", "history", "settings"], default="",
                     help="tab to show (used by the PolyWorks macro); an already running window is brought to front")
+    ap.add_argument("--detach", action="store_true",
+                    help="start the program as an independent process and return at once (used by the PolyWorks macro, "
+                         "so the window is not closed when the macro's system call ends)")
     args = ap.parse_args()
+    if args.detach:
+        _relaunch_detached()
+        return
     try:
         _run(args)
     except SystemExit:
@@ -34,6 +40,28 @@ def main():
         except OSError:
             pass
         sys.exit(1)
+
+
+def _relaunch_detached():
+    import subprocess
+    argv = [a for a in sys.argv[1:] if a != "--detach"]
+    if getattr(sys, "frozen", False):
+        cmd = [sys.executable, *argv]
+    else:
+        exe = Path(sys.executable)
+        pyw = exe.with_name("pythonw.exe")
+        cmd = [str(pyw if pyw.exists() else exe), "-m", "pwt_scan", *argv]
+    cwd = str(Path(__file__).resolve().parents[1])
+    if sys.platform == "win32":
+        base = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+        try:      # leave PolyWorks' job object too, when Windows allows it
+            subprocess.Popen(cmd, cwd=cwd, close_fds=True, creationflags=base | 0x01000000)  # CREATE_BREAKAWAY_FROM_JOB
+            return
+        except OSError:
+            pass
+        subprocess.Popen(cmd, cwd=cwd, close_fds=True, creationflags=base)
+    else:
+        subprocess.Popen(cmd, cwd=cwd, start_new_session=True)
 
 
 def _run(args):
