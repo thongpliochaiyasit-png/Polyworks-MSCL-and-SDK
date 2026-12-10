@@ -7,6 +7,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+from .. import __version__
 from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QFont
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog,
@@ -74,7 +75,7 @@ class MainWindow(QMainWindow):
         self.engine: Engine | None = None
         self._build_engine()
 
-        self.setWindowTitle("PWT Scan Processing - PolyWorks|Inspector")
+        self.setWindowTitle(f"PWT Scan Processing {__version__} - PolyWorks|Inspector")
         self.resize(1400, 860)
         central = QWidget()
         root = QVBoxLayout(central)
