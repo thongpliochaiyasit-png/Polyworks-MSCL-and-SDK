@@ -1,0 +1,16 @@
+# Commands verified in: PolyWorks|Inspector Command Reference (msl/iminspect_CmdDesc.htm)
+# Lines starting with # are removed by the program before sending to Inspector.
+# {{NAME}} is replaced by a quoted MSCL string (or an array literal) before execution.
+# Read-only check before PIECE NEW: piece templates of the project and the customizable
+# properties of the chosen template (so a wrong template name or missing Serial property is reported clearly)
+MACRO END_ON_ERROR ( "Off" )
+DECLARE pwt_tpls
+DECLARE pwt_props
+DECLARE pwt_e1
+DECLARE pwt_m1
+DECLARE pwt_e2
+DECLARE pwt_m2
+PIECE TEMPLATE NAME ALL GET ( pwt_tpls )
+MACRO GET_ERROR_STATUS ( pwt_e1, pwt_m1 )
+PIECE TEMPLATE DEFAULT_PIECE_PROPERTIES CUSTOMIZABLE NAME ALL GET ( {{PIECE_TEMPLATE}}, pwt_props )
+MACRO GET_ERROR_STATUS ( pwt_e2, pwt_m2 )

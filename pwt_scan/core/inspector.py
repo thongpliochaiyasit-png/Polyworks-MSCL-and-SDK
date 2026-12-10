@@ -35,6 +35,7 @@ class InspectorAdapter:
 
     def __init__(self):
         self._cancel = threading.Event()
+        self.notes: list[str] = []          # warnings the engine writes to the job log after each step
 
     def describe(self) -> str:
         raise NotImplementedError
@@ -178,7 +179,9 @@ def _tiny_pdf(text: str) -> bytes:
 # ------------------------------------------------------------------ real Inspector via COM + MSCL
 STEP_MACROS = {
     "prepare": "01_prepare.pwmacro",
+    "check_piece": "02a_check_piece.pwmacro",
     "create_piece": "02_new_piece.pwmacro",
+    "set_serial": "02b_set_serial.pwmacro",
     "import_scan": "03_import_scan.pwmacro",
     "list_data": "03a_list_data.pwmacro",
     "measure": "04_measure.pwmacro",
@@ -206,6 +209,18 @@ def _default_macro_dir() -> Path:
     if getattr(sys, "frozen", False):                      # PyInstaller build
         return Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent)) / "msl"
     return Path(__file__).resolve().parents[2] / "msl"
+
+
+def _strs(cc, var: str) -> list[str]:
+    try:
+        return cc.var_strs(var)
+    except Exception:
+        return []
+
+
+def _no_error(cc, var: str) -> bool:
+    status = _first(cc, var)
+    return not status or status.strip().lower() == "no error"
 
 
 def msl_str(value: str) -> str:
@@ -315,13 +330,26 @@ class ComInspector(InspectorAdapter):
 
     def create_piece(self, job):
         p = self._project(job)
-        serial_line = ""
-        if job.serial and self.cfg.serial_property:
-            serial_line = (f"PIECE PROPERTIES CUSTOMIZABLE ( {msl_str(job.piece_name)}, "
-                           f"{{ {msl_str(self.cfg.serial_property)} }}, {{ {msl_str(job.serial)} }} )")
-        self._run("create_piece", job, {"PIECE_NAME": msl_str(job.piece_name),
-                                        "PIECE_TEMPLATE": msl_str(p.piece_template),
-                                        "SERIAL_LINE": serial_line})
+        tpl = (p.piece_template or "").strip()
+        cc = self._run("check_piece", job, {"PIECE_TEMPLATE": msl_str(tpl)})
+        templates = _strs(cc, "pwt_tpls") if _no_error(cc, "pwt_e1") else []
+        if templates and tpl not in templates:
+            raise StepError(f"ไม่พบ Piece Template '{tpl}' ใน Project '{job.project_name}' "
+                            f"(ที่มีอยู่: {', '.join(templates)}) แก้ช่อง Piece Template ในตั้งค่า")
+        props = _strs(cc, "pwt_props") if _no_error(cc, "pwt_e2") and _first(cc, "pwt_e2") else None
+        cc = self._run("create_piece", job, {"PIECE_NAME": msl_str(job.piece_name), "PIECE_TEMPLATE": msl_str(tpl)})
+        if not _no_error(cc, "pwt_e1"):
+            raise StepError(f"PIECE NEW ( '{job.piece_name}', '{tpl}' ) ไม่สำเร็จ: {_first(cc, 'pwt_m1') or 'Error'}")
+        prop = self.cfg.serial_property
+        if job.serial and prop:
+            if props is not None and prop not in props:
+                self.notes.append(f"ไม่ได้ใส่ Serial ใน Inspector: Piece Template '{tpl}' ไม่มี Property '{prop}' "
+                                  f"(มี: {', '.join(props) or '-'}) รหัสชิ้นงานยังบันทึกในโปรแกรม")
+                return
+            cc = self._run("set_serial", job, {"PIECE_NAME": msl_str(job.piece_name), "SERIAL_PROPERTY": msl_str(prop),
+                                               "SERIAL": msl_str(job.serial)})
+            if not _no_error(cc, "pwt_e1"):
+                self.notes.append(f"ใส่ Serial ใน Property '{prop}' ไม่สำเร็จ: {_first(cc, 'pwt_m1') or 'Error'}")
 
     def import_scan(self, job, scan_path):
         p = self._project(job)

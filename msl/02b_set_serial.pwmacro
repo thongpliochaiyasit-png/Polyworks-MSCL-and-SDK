@@ -1,0 +1,9 @@
+# Commands verified in: PolyWorks|Inspector Command Reference (msl/iminspect_CmdDesc.htm)
+# Lines starting with # are removed by the program before sending to Inspector.
+# {{NAME}} is replaced by a quoted MSCL string (or an array literal) before execution.
+# Serial number into a customizable piece property (only after PIECE NEW succeeded)
+MACRO END_ON_ERROR ( "Off" )
+DECLARE pwt_e1
+DECLARE pwt_m1
+PIECE PROPERTIES CUSTOMIZABLE ( {{PIECE_NAME}}, { {{SERIAL_PROPERTY}} }, { {{SERIAL}} } )
+MACRO GET_ERROR_STATUS ( pwt_e1, pwt_m1 )

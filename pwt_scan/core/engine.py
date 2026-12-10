@@ -342,7 +342,12 @@ class Engine:
         job.status_text = label
         self.h.log(job.id, f"เริ่ม: {label}")
         self._emit("job", job)
-        fn()
+        try:
+            fn()
+        finally:
+            notes = getattr(self.adapter, "notes", None)
+            while notes:
+                self.h.log(job.id, "คำเตือน: " + notes.pop(0))
         self.h.update(job, checkpoint=cp_after, progress=PROGRESS[cp_after])
         self.h.log(job.id, f"เสร็จ: {label}")
         self._emit("job", job)

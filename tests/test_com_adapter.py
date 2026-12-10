@@ -18,11 +18,20 @@ class FakeCC:
     def __init__(self, fail_on=None):
         self.scripts, self.vars, self.fail_on = [], {}, fail_on
         self.data_objects, self.import_adds = ["IMPart.stl"], False
+        self.templates, self.props, self.piece_new_ok = ["PT Scan", "PT"], ["Serial Number"], True
 
     def ScriptExecuteFromBuffer(self, script, args):
         self.scripts.append(script)
         if self.fail_on and self.fail_on in script:
             return FAIL
+        if "PIECE TEMPLATE NAME ALL GET" in script:
+            self.vars.update(pwt_tpls=list(self.templates), pwt_props=list(self.props),
+                             pwt_e1=["No Error"], pwt_e2=["No Error"])
+        if "PIECE NEW (" in script:
+            self.vars.update(pwt_e1=["No Error"] if self.piece_new_ok else ["Error"],
+                             pwt_m1=[""] if self.piece_new_ok else ["Piece template not found"])
+        if "PIECE PROPERTIES CUSTOMIZABLE (" in script:
+            self.vars.update(pwt_e1=["No Error"])
         if "TREEVIEW DATA NAME ALL GET" in script:
             self.vars["pwt_data"] = list(self.data_objects)
         if "FILE IMPORT_DATA POLYGONAL_MODEL" in script and self.import_adds:
@@ -163,6 +172,14 @@ def test_no_dialect_compiles_reports_error():
 class EmptyViewCC(FakeCC):
     def ScriptExecuteFromBuffer(self, script, args):
         rc = super().ScriptExecuteFromBuffer(script, args)
+        if "PIECE TEMPLATE NAME ALL GET" in script:
+            self.vars.update(pwt_tpls=list(self.templates), pwt_props=list(self.props),
+                             pwt_e1=["No Error"], pwt_e2=["No Error"])
+        if "PIECE NEW (" in script:
+            self.vars.update(pwt_e1=["No Error"] if self.piece_new_ok else ["Error"],
+                             pwt_m1=[""] if self.piece_new_ok else ["Piece template not found"])
+        if "PIECE PROPERTIES CUSTOMIZABLE (" in script:
+            self.vars.update(pwt_e1=["No Error"])
         if "TREEVIEW DATA NAME ALL GET" in script:
             self.vars["pwt_data"] = list(self.data_objects)
         if "FILE IMPORT_DATA POLYGONAL_MODEL" in script and self.import_adds:
@@ -281,3 +298,33 @@ def test_import_without_configured_object_uses_first_data_object():
     a.open_project(j)
     a.import_scan(j, r"C:\scan\PumpCover (1).stl")
     assert re.search(r'POLYGONAL_MODEL \( ".*", "stl", "scan 1" \)', "\n".join(fake.scripts))
+
+
+def test_wrong_piece_template_is_reported_before_piece_new():
+    a, fake, _ = make()
+    fake.templates = ["template 1"]
+    j = job()
+    a.open_project(j)
+    with pytest.raises(StepError, match="template 1"):
+        a.create_piece(j)
+    assert not any("PIECE NEW (" in s for s in fake.scripts)
+
+
+def test_piece_new_error_message_is_shown():
+    a, fake, _ = make()
+    fake.piece_new_ok = False
+    j = job()
+    a.open_project(j)
+    with pytest.raises(StepError, match="Piece template not found"):
+        a.create_piece(j)
+    assert not any("PIECE PROPERTIES CUSTOMIZABLE (" in s for s in fake.scripts)
+
+
+def test_missing_serial_property_is_a_note_not_a_failure():
+    a, fake, _ = make()
+    fake.props = ["Operator"]
+    j = job()
+    a.open_project(j)
+    a.create_piece(j)
+    assert not any("PIECE PROPERTIES CUSTOMIZABLE (" in s for s in fake.scripts)
+    assert "Serial Number" in a.notes[0]

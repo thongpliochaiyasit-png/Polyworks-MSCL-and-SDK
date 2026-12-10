@@ -4,6 +4,9 @@
 # From the Command History of Inspector 2026 IR6 (IMPart, 8 Dec 2026):
 #   PIECE NEW ( "piece 1", "template 1" )
 #   PIECE PROPERTIES CUSTOMIZABLE ( "piece 1", { "Serial number", ... }, { "", ... } )
-MACRO END_ON_ERROR ( "On" )
+# END_ON_ERROR Off + MACRO GET_ERROR_STATUS so the program can show Inspector's own error message.
+MACRO END_ON_ERROR ( "Off" )
+DECLARE pwt_e1
+DECLARE pwt_m1
 PIECE NEW ( {{PIECE_NAME}}, {{PIECE_TEMPLATE}} )
-{{SERIAL_LINE}}
+MACRO GET_ERROR_STATUS ( pwt_e1, pwt_m1 )
