@@ -552,3 +552,28 @@ def test_pdf_unknown_report_is_reported(tmp_path):
     a.open_project(j)
     with pytest.raises(StepError, match="report 1"):
         a.export_pdf(j, str(tmp_path / "x.pdf"))
+
+
+def test_call_rejected_while_inspector_busy_is_retried(monkeypatch):
+    monkeypatch.setattr("time.sleep", lambda s: None)
+
+    class Rejected(Exception):
+        pass
+
+    class BusyCC(FakeCC):
+        rejects = 2
+
+        def ScriptExecuteFromBuffer(self, script, args):
+            if "FILE SAVE_PROJECT" in script and BusyCC.rejects:
+                BusyCC.rejects -= 1
+                raise Rejected(-2147418111, "Call was rejected by callee.", (None, None, None, 0, None))
+            return super().ScriptExecuteFromBuffer(script, args)
+
+    a, _, _ = make()
+    fake = BusyCC()
+    a._factory = lambda job: CommandCenter(fake)
+    j = job()
+    a.open_project(j)
+    a.save_piece(j)
+    assert BusyCC.rejects == 0
+    assert sum("FILE SAVE_PROJECT" in s for s in fake.scripts) == 1

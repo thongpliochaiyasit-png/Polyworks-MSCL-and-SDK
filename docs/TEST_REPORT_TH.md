@@ -8,6 +8,7 @@
 | PolyWorks 2026 | IR6 | probe กับ Project ทดสอบหลัก "IMPart" ใน `Auto Inspection.pwk` (8 ธ.ค. 2026) | **ผ่าน**: piece 1, control view 1–2, report 1 |
 | PolyWorks 2026 | IR6 | อ่านค่า Control ใน "control view 1" ของ IMPart (probe 2026-12-08h) | **ผ่าน**: surf pt 1–4 (Surface Distance) อ่าน measured, deviation, UTL 0.5, LTL -0.5 และผล test ได้ ส่วน nominal คืน error "The control does not have a nominal value." ซึ่งเป็นปกติของ Surface Distance โปรแกรมจึงใช้ nominal = measured − deviation (= 0) และไม่นับเป็นค่าที่อ่านไม่ได้ |
 | PolyWorks 2026 | IR6 | วัดงานครบรอบ รอบที่ 1 (9 ธ.ค. 2026, Piece `IMPart_20261209_055144`) | **ไม่ผ่าน**: New Piece สำเร็จ แต่สแกนถูกเพิ่มเป็น Data Object ใหม่ `IMPart.stl (2)` แทนการ replace `IMPart.stl` แก้แล้วให้เลือก Data Object ก่อนนำเข้าและตรวจจำนวน Data Object หลังนำเข้า รอทดสอบรอบถัดไป |
+| PolyWorks 2026 | IR6 | งานครบรอบด้วย 0.5.x (10 ธ.ค. 2026, Piece `IMPart_20261210_211530`) | **ผ่านถึงขั้นวัด**: เปิด Workspace/Project อัตโนมัติ (FILE OPEN_WORKSPACE + MODULE POLYWORKS_INSPECTOR START USING_OBJECTS), New Piece, replace `IMPart.stl` (source = ไฟล์สแกนใหม่, 203,076 จุด), align `best-fit to ref 1`, PIECE PLAY_EXTRACTION **ล้มที่ขั้นบันทึก**: "Call was rejected by callee" (Inspector ยังไม่ว่าง) แก้ใน 0.5.3 ให้รอแล้วลองใหม่ |
 
 ผล probe บน Inspector จริง (ใช้เฉพาะคำสั่ง GET)
 - เชื่อม COM ผ่าน `InnovMetric.PolyWorks.WorkspaceManager.26` ได้ และ `RunningModulesGet` เห็น Project ที่เปิดอยู่

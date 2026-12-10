@@ -25,6 +25,36 @@ import threading
 
 E_PW_MODULE_TYPE_IMINSPECT = 2
 CO_E_SERVER_EXEC_FAILURE = -2146959355      # 0x80080005
+RPC_E_CALL_REJECTED = -2147418111            # 0x80010001 "Call was rejected by callee" (Inspector busy)
+RPC_E_SERVERCALL_RETRYLATER = -2147417846    # 0x8001010A
+BUSY_RETRY_S = 300.0                         # how long to keep retrying a call Inspector rejected while busy
+
+
+def _is_busy(e: Exception) -> bool:
+    codes = {getattr(e, "hresult", None), getattr(e, "winerror", None)}
+    if e.args and isinstance(e.args[0], int):
+        codes.add(e.args[0])
+    return bool(codes & {RPC_E_CALL_REJECTED, RPC_E_SERVERCALL_RETRYLATER}) or "rejected by callee" in str(e).lower()
+
+
+def call_when_ready(fn, *args, retry_s: float | None = None, sleep=None):
+    """COM call that Inspector may reject while it is still busy (e.g. right after an extraction):
+    a rejected call was NOT executed, so it is safe to try again."""
+    import time
+    sleep = sleep or time.sleep
+    deadline = time.monotonic() + (BUSY_RETRY_S if retry_s is None else retry_s)
+    wait = 0.5
+    while True:
+        try:
+            return fn(*args)
+        except Exception as e:
+            if not _is_busy(e) or time.monotonic() >= deadline:
+                if _is_busy(e):
+                    raise ComError(f"Inspector ไม่ว่างนานเกิน {int(BUSY_RETRY_S)} วินาที (Call was rejected by callee) "
+                                   "ตรวจว่ามีหน้าต่างถาม/ข้อความค้างอยู่ใน Inspector หรือไม่") from e
+                raise
+            sleep(wait)
+            wait = min(wait * 2, 5.0)
 _com_thread = threading.local()
 
 
@@ -176,20 +206,20 @@ class CommandCenter:
                                    for e in self.dialect_log[:6]))
 
     def _check(self, rc: int, what: str):
-        if not self.cc.ReturnValueIsSuccess(rc):
-            raise ComError(f"{what}: {self.cc.ReturnValueGetAsString(rc)}")
+        if not call_when_ready(self.cc.ReturnValueIsSuccess, rc):
+            raise ComError(f"{what}: {call_when_ready(self.cc.ReturnValueGetAsString, rc)}")
 
     def run_script(self, script: str, what: str = "MSCL") -> None:
         if self.version is None:
             self.detect_dialect()
-        rc = self.cc.ScriptExecuteFromBuffer(self._compose(script, self.version, self.newline), "")
+        rc = call_when_ready(self.cc.ScriptExecuteFromBuffer, self._compose(script, self.version, self.newline), "")
         self._check(rc, what)
 
     def var_count(self, name: str) -> int:
-        return int(self.cc.ScriptVariableGetNbValues(name))
+        return int(call_when_ready(self.cc.ScriptVariableGetNbValues, name))
 
     def var_str(self, name: str, index: int = 1) -> str:
-        value, rc = self.cc.ScriptVariableGetValueAsString(name, index)
+        value, rc = call_when_ready(self.cc.ScriptVariableGetValueAsString, name, index)
         self._check(rc, f"อ่านตัวแปร {name}[{index}]")
         return str(value)
 
