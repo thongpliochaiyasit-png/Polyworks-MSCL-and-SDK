@@ -36,6 +36,8 @@
 | Serial / รหัสที่ระบบออก | `test_serial_binding_and_generated_reference` | ผ่าน |
 | ลำดับคำสั่ง COM/MSCL | `test_com_adapter.py`: ใช้ IIMCommandCenter ปลอมแทน Inspector ตรวจสคริปต์ที่ส่งในแต่ละขั้น การอ่านผล OK/NG จาก Inspector การแปลง error เป็นขั้นที่ล้มเหลว และการปฏิเสธรูปแบบไฟล์หรือค่าที่ไม่รองรับ | ผ่าน (**ไม่ใช่การทดสอบ Inspector**) |
 
+| เปิด PolyWorks / Workspace / Project อัตโนมัติจากหน้าจอหลัก (0.6.0) | `test_ui_autoopen.py`: ใช้ `examples/config_IMPart.json` กับหน้าต่างหลักจริง (offscreen) วางไฟล์ `IMPart.stl` ใน Watch ขณะ PolyWorks "ปิดอยู่" → โปรแกรมเปิด .pwk, ส่ง `FILE OPEN_WORKSPACE`, `TREEVIEW POLYWORKS_INSPECTOR_PROJECT SELECT`, `MODULE POLYWORKS_INSPECTOR START USING_OBJECTS` (ไม่ใช้ ModuleStart) แล้วทำ New Piece → Replace → Extraction → Save → PDF → ไฟล์ไป Success | ผ่าน (**PolyWorks ปลอม ไม่ใช่การทดสอบ Inspector**) |
+
 ทดสอบหน้าจอด้วยการรันจำลอง 14 ไฟล์ผ่าน UI แล้วบันทึกภาพไว้ใน `docs/screenshots/`
 
 ## ค. ข้อจำกัดที่ต้องทราบ

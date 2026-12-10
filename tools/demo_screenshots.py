@@ -23,7 +23,7 @@ def drop(n): (base/"watch"/n).write_bytes(b"solid\nendsolid\n")
 def pump(sec):
     t=time.time()
     while time.time()-t<sec: app.processEvents(); time.sleep(0.02)
-w.on_start(); pump(0.3)
+w.on_start(); w.tabs.setCurrentIndex(1); pump(0.3)
 for i in range(10):
     drop(f"PumpCover ({i+1}).stl" if i else "PumpCover.stl"); pump(1.2)
 drop("Bracket.stl"); drop("PumpCover.obj"); pump(2.5)
@@ -35,6 +35,7 @@ w.refresh(); w.refresh_spc_choices(); w.cb_spc_project.setCurrentText("PumpCover
 w.grab().save(str(out/"01_floor_measuring.png"))
 w.on_stop_job(); pump(0.3); w.refresh(); w.grab().save(str(out/"02_stop_waiting_cancel.png"))
 pump(3); w.refresh(); w.grab().save(str(out/"03_after_stop.png"))
-w.tabs.setCurrentIndex(1); w.refresh_history(); pump(0.3); w.grab().save(str(out/"04_history.png"))
-w.tabs.setCurrentIndex(2); w.on_check_settings(); pump(0.3); w.grab().save(str(out/"05_settings.png"))
+w.tabs.setCurrentIndex(2); w.refresh_history(); pump(0.3); w.grab().save(str(out/"04_history.png"))
+w.tabs.setCurrentIndex(0); w.on_check_settings(); pump(0.3); w.grab().save(str(out/"05_setup.png"))
+w.open_settings(); pump(0.3); w.dlg_settings.grab().save(str(out/"06_settings_dialog.png")); w.dlg_settings.hide()
 w.engine.shutdown(); print("ok")

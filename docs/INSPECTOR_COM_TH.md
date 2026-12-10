@@ -64,7 +64,7 @@ IID และลำดับเมธอดของแต่ละ interface �
 5. ตั้งค่าโหมด Inspector ในโปรแกรม แล้วทดสอบกับไฟล์สแกน 1 ไฟล์ จากนั้นเปิดดูผลในแท็บประวัติ
 
 
-## ปุ่ม "ดึง Project จาก Inspector" (แท็บตั้งค่า)
+## ปุ่ม "ดึง Project ที่เปิดอยู่" (แท็บ Project และโฟลเดอร์)
 
 ใช้ `IIMWorkspaceManager2::RunningModulesGet` หา Project ที่เปิดอยู่ใน Inspector แล้วรัน `00_discover` (คำสั่ง GET ล้วน) เพื่ออ่าน Piece Template, Formatted Report, Data Object, Control View, Alignment Group และ Sequence ของแต่ละ Project
 เอกสาร SDK ที่มีไม่มีเมธอดสำหรับอ่านรายชื่อ Project ใน .pwk ที่ยังไม่ได้เปิด จึงต้องเปิด Project ใน Inspector ก่อน

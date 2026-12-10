@@ -9,8 +9,8 @@ from pathlib import Path
 
 from .. import __version__
 from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QColor, QDesktopServices, QFont
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog,
+from PySide6.QtGui import QColor, QDesktopServices, QFont, QPixmap
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog,
                                QFormLayout, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView,
                                QLabel, QLineEdit, QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar,
                                QPushButton, QSpinBox, QSplitter, QTableWidget, QTableWidgetItem,
@@ -51,15 +51,62 @@ class Bridge(QObject):
     changed = Signal(str)
 
 
+LOGO_PATH = Path(__file__).resolve().parent / "assets" / "polyworks_thailand.png"
+TAB_SETUP, TAB_FLOOR, TAB_HISTORY = 0, 1, 2
+
+# palette: PolyWorks red as brand, calm neutrals, clear status colours
+BRAND = "#e31b23"
+ACCENT = "#1d4ed8"
+OK_GREEN = "#15803d"
+WARN_AMBER = "#d97706"
+BAD_RED = "#b91c1c"
+MUTED = "#6b7280"
+
+APP_QSS = f"""
+QMainWindow, QDialog {{ background:#f4f6f9; }}
+QWidget {{ font-family:"Leelawadee UI","Noto Sans Thai","Segoe UI",sans-serif; font-size:10pt; color:#1f2937; }}
+QFrame#header {{ background:white; border:1px solid #e5e7eb; border-radius:12px; }}
+QFrame#sep {{ color:#e5e7eb; }}
+QLabel#appTitle {{ font-size:15pt; font-weight:bold; color:#111827; }}
+QLabel#hint {{ color:{MUTED}; }}
+QLabel#fieldLabel {{ color:#374151; font-weight:bold; }}
+QGroupBox {{ background:white; border:1px solid #e5e7eb; border-radius:10px; margin-top:14px;
+             padding:14px 12px 10px 12px; font-weight:bold; }}
+QGroupBox::title {{ subcontrol-origin:margin; left:12px; padding:0 6px; color:#111827; }}
+QLineEdit {{ background:white; border:1px solid #d1d5db; border-radius:6px; padding:5px 8px; min-height:20px; }}
+QLineEdit:focus {{ border:1px solid {ACCENT}; }}
+QComboBox, QSpinBox, QDoubleSpinBox {{ min-height:26px; }}
+QPushButton {{ background:white; border:1px solid #d1d5db; border-radius:6px; padding:6px 14px; }}
+QPushButton:hover {{ background:#f3f4f6; border-color:#9ca3af; }}
+QPushButton:pressed {{ background:#e5e7eb; }}
+QPushButton#ghost {{ background:transparent; border:1px solid #d1d5db; color:#374151; }}
+QPushButton#ghost:hover {{ background:#eef2ff; border-color:{ACCENT}; color:{ACCENT}; }}
+QTabWidget::pane {{ border:none; }}
+QTabBar::tab {{ background:transparent; padding:8px 18px; margin-right:4px; color:{MUTED};
+                border-bottom:3px solid transparent; font-weight:bold; }}
+QTabBar::tab:selected {{ color:#111827; border-bottom:3px solid {BRAND}; }}
+QTabBar::tab:hover {{ color:#111827; }}
+QTableWidget {{ background:white; border:1px solid #e5e7eb; border-radius:8px; gridline-color:#eef0f3;
+                alternate-background-color:#f9fafb; selection-background-color:#dbeafe; selection-color:#111827; }}
+QHeaderView::section {{ background:#f3f4f6; border:none; border-bottom:1px solid #e5e7eb;
+                        padding:6px 8px; font-weight:bold; color:#374151; }}
+QProgressBar {{ border:1px solid #d1d5db; border-radius:6px; background:#f3f4f6; text-align:center; }}
+QProgressBar::chunk {{ background:{ACCENT}; border-radius:5px; }}
+QStatusBar {{ color:{MUTED}; }}
+"""
+
+
 def big_button(text: str, color: str) -> QPushButton:
     b = QPushButton(text)
     b.setMinimumHeight(44)
     f = b.font()
-    f.setPointSize(f.pointSize() + 2)
+    f.setPointSize(f.pointSize() + 1)
     f.setBold(True)
     b.setFont(f)
-    b.setStyleSheet(f"QPushButton{{background:{color};color:white;border-radius:6px;padding:4px 18px}}"
-                    "QPushButton:disabled{background:#bdbdbd;color:#eee}")
+    b.setCursor(Qt.PointingHandCursor)
+    b.setStyleSheet(f"QPushButton{{background:{color};color:white;border:none;border-radius:8px;padding:6px 18px}}"
+                    f"QPushButton:hover{{background:{QColor(color).darker(115).name()}}}"
+                    "QPushButton:disabled{background:#d1d5db;color:#f9fafb}")
     return b
 
 
@@ -76,20 +123,21 @@ class MainWindow(QMainWindow):
         self._build_engine()
 
         self.setWindowTitle(f"PWT Scan Processing {__version__} - PolyWorks|Inspector")
-        self.resize(1400, 860)
+        self.resize(1440, 900)
+        self.setStyleSheet(APP_QSS)
         central = QWidget()
         root = QVBoxLayout(central)
-        self.banner = QLabel()
-        self.banner.setAlignment(Qt.AlignCenter)
-        self.banner.setMinimumHeight(30)
-        root.addWidget(self.banner)
-        root.addLayout(self._build_controls())
+        root.setContentsMargins(14, 12, 14, 8)
+        root.setSpacing(10)
+        root.addWidget(self._build_header())
         self.tabs = QTabWidget()
+        self.tabs.setDocumentMode(True)
+        self.tabs.addTab(self._build_setup_tab(), "Project และโฟลเดอร์")
         self.tabs.addTab(self._build_floor_tab(), "หน้างาน (คิว + งานปัจจุบัน + SPC)")
         self.tabs.addTab(self._build_history_tab(), "ประวัติงาน")
-        self.tabs.addTab(self._build_settings_tab(), "ตั้งค่า")
         root.addWidget(self.tabs, 1)
         self.setCentralWidget(central)
+        self.dlg_settings = self._build_settings_dialog()
 
         self._load_settings_into_form()
         self.statusBar().showMessage(f"ไฟล์ตั้งค่า: {self.cfg_path}" + ("" if self.cfg_path.exists() else " (ยังไม่มี ใช้ค่าเริ่มต้น)"), 30000)
@@ -99,8 +147,7 @@ class MainWindow(QMainWindow):
         self.timer.start(500)
         self.refresh()
         self.refresh_spc_choices()
-        if not self.cfg.projects:
-            self.tabs.setCurrentIndex(2)
+        self.tabs.setCurrentIndex(TAB_SETUP)
 
     # ------------------------------------------------------------------ engine
     def _build_engine(self):
@@ -120,45 +167,84 @@ class MainWindow(QMainWindow):
             self.refresh_spc()
             self.refresh_spc_choices()
 
-    # ------------------------------------------------------------------ top controls
-    def _build_controls(self):
-        row = QHBoxLayout()
-        self.btn_start = big_button("▶ Start Monitoring", "#2e7d32")
-        self.btn_stopmon = big_button("⏸ หยุด Monitoring", "#ef8f00")
-        self.btn_stopjob = big_button("■ Stop งานปัจจุบัน", "#c62828")
+    # ------------------------------------------------------------------ header (logo, mode, status, main buttons)
+    def _build_header(self):
+        card = QFrame()
+        card.setObjectName("header")
+        h = QHBoxLayout(card)
+        h.setContentsMargins(16, 10, 16, 10)
+        h.setSpacing(14)
+        self.lbl_logo = QLabel()
+        pm = QPixmap(str(LOGO_PATH))
+        if not pm.isNull():
+            self.lbl_logo.setPixmap(pm.scaledToHeight(52, Qt.SmoothTransformation))
+        else:
+            self.lbl_logo.setText("PolyWorks")
+            self.lbl_logo.setStyleSheet(f"color:{BRAND};font-size:22px;font-weight:bold")
+        h.addWidget(self.lbl_logo)
+        sep = QFrame()
+        sep.setFrameShape(QFrame.VLine)
+        sep.setObjectName("sep")
+        h.addWidget(sep)
+
+        info = QVBoxLayout()
+        info.setSpacing(4)
+        title = QLabel(f"PWT Scan Processing  <span style='color:{MUTED};font-weight:normal'>v{__version__}</span>")
+        title.setObjectName("appTitle")
+        info.addWidget(title)
+        chips = QHBoxLayout()
+        chips.setSpacing(8)
+        self.banner = QLabel()           # mode + Inspector version chip
+        self.banner.setObjectName("chip")
+        self.lbl_mon = QLabel()          # monitoring status chip
+        self.lbl_mon.setObjectName("chip")
+        chips.addWidget(self.banner)
+        chips.addWidget(self.lbl_mon)
+        chips.addStretch(1)
+        info.addLayout(chips)
+        h.addLayout(info, 1)
+
+        # ordered by how often they are used: start, pause, stop, settings
+        self.btn_start = big_button("▶  Start Monitoring", OK_GREEN)
+        self.btn_stopmon = big_button("⏸  หยุด Monitoring", WARN_AMBER)
+        self.btn_stopjob = big_button("■  Stop งานปัจจุบัน", BAD_RED)
         self.btn_start.setToolTip("ตรวจการตั้งค่าและสิทธิ์โฟลเดอร์ แล้วเริ่มเฝ้าโฟลเดอร์และวัดงานในคิว")
         self.btn_stopmon.setToolTip("หยุดเฝ้าโฟลเดอร์และไม่เริ่มงานถัดไป ชิ้นที่กำลังวัดจะทำต่อจนจบ")
         self.btn_stopjob.setToolTip("หยุด Monitoring และขอยกเลิกงานที่กำลังวัด (หยุดที่จุดปลอดภัยถัดไป)")
         self.btn_start.clicked.connect(self.on_start)
         self.btn_stopmon.clicked.connect(self.on_stop_monitoring)
         self.btn_stopjob.clicked.connect(self.on_stop_job)
-        self.lbl_mon = QLabel()
-        f = self.lbl_mon.font()
-        f.setPointSize(f.pointSize() + 2)
-        f.setBold(True)
-        self.lbl_mon.setFont(f)
         for w in (self.btn_start, self.btn_stopmon, self.btn_stopjob):
-            row.addWidget(w)
-        row.addSpacing(20)
-        row.addWidget(self.lbl_mon, 1)
-        return row
+            h.addWidget(w)
+        self.btn_settings = QPushButton("⚙  Settings")
+        self.btn_settings.setObjectName("ghost")
+        self.btn_settings.setMinimumHeight(44)
+        self.btn_settings.setToolTip("ตั้งค่าทั่วไป: โหมด, เงื่อนไขไฟล์, SPC, การเชื่อมต่อ Inspector")
+        self.btn_settings.clicked.connect(self.open_settings)
+        h.addWidget(self.btn_settings)
+        return card
+
+    @staticmethod
+    def _chip_style(bg: str, fg: str) -> str:
+        return f"background:{bg};color:{fg};border-radius:11px;padding:3px 12px;font-weight:bold;"
 
     def _refresh_banner(self):
         if self.cfg.mode == MODE_SIMULATION:
-            self.banner.setText("โหมดจำลอง (SIMULATION) - ไม่ได้เชื่อมต่อ PolyWorks|Inspector  •  "
-                                "ผลวัดและ PDF ทั้งหมดเป็นข้อมูลจำลอง ห้ามใช้ตัดสินคุณภาพ")
-            self.banner.setStyleSheet("background:#ffb300;color:#000;font-weight:bold;font-size:14px;")
+            self.banner.setText("โหมดจำลอง (SIMULATION) - ผลวัดและ PDF เป็นข้อมูลจำลอง ห้ามใช้ตัดสินคุณภาพ")
+            self.banner.setStyleSheet(self._chip_style("#fff4d6", "#8a5a00"))
         else:
             v = self.cfg.inspector.polyworks_version or "ไม่ระบุเวอร์ชัน"
-            self.banner.setText(f"โหมด Inspector จริง - {v}")
-            self.banner.setStyleSheet("background:#1b5e20;color:white;font-weight:bold;font-size:14px;")
+            self.banner.setText(f"Inspector จริง  •  {v}")
+            self.banner.setStyleSheet(self._chip_style("#e6f4ea", "#1e6b34"))
 
     def on_start(self):
         problems = self.engine.start_monitoring()
         if problems:
             QMessageBox.warning(self, "ยังเริ่ม Monitoring ไม่ได้",
                                 "กรุณาแก้ไขก่อน:\n\n• " + "\n• ".join(problems))
-            self.tabs.setCurrentIndex(2)
+            self.tabs.setCurrentIndex(TAB_SETUP)
+        else:
+            self.tabs.setCurrentIndex(TAB_FLOOR)
         self.refresh()
 
     def on_stop_monitoring(self):
@@ -421,83 +507,39 @@ class MainWindow(QMainWindow):
         if j and j.pdf_path and os.path.exists(j.pdf_path):
             QDesktopServices.openUrl(QUrl.fromLocalFile(j.pdf_path))
 
-    # ------------------------------------------------------------------ settings tab
-    def _build_settings_tab(self):
+    # ------------------------------------------------------------------ main setup tab: folders + projects
+    def _build_setup_tab(self):
         w = QWidget()
         v = QVBoxLayout(w)
+        v.setContentsMargins(0, 10, 0, 0)
+        v.setSpacing(10)
         fg = QGroupBox("โฟลเดอร์ (ใช้ร่วมกันทุก Project)")
-        fl = QFormLayout(fg)
+        fl = QGridLayout(fg)
+        fl.setHorizontalSpacing(10)
+        fl.setVerticalSpacing(8)
         self.ed_dirs = {}
-        for key, label in [("watch_dir", "โฟลเดอร์เฝ้าดูไฟล์สแกน"), ("success_dir", "Success"),
-                           ("issues_dir", "Issues"), ("pdf_dir", "PDF Reports")]:
+        for i, (key, label) in enumerate([("watch_dir", "Watch (ไฟล์สแกนเข้า)"), ("success_dir", "Success"),
+                                          ("issues_dir", "Issues"), ("pdf_dir", "PDF Reports")]):
             ed = QLineEdit()
             b = QPushButton("เลือก…")
             b.clicked.connect(lambda _=False, e=ed: self._browse_dir(e))
-            h = QHBoxLayout()
-            h.addWidget(ed, 1)
-            h.addWidget(b)
-            fl.addRow(label, h)
+            bo = QPushButton("เปิด")
+            bo.setObjectName("ghost")
+            bo.setToolTip("เปิดโฟลเดอร์นี้ใน Explorer")
+            bo.clicked.connect(lambda _=False, e=ed: self._open_dir(e))
+            r, c = divmod(i, 2)
+            lab = QLabel(label)
+            lab.setObjectName("fieldLabel")
+            fl.addWidget(lab, r, c * 4)
+            fl.addWidget(ed, r, c * 4 + 1)
+            fl.addWidget(b, r, c * 4 + 2)
+            fl.addWidget(bo, r, c * 4 + 3)
             self.ed_dirs[key] = ed
+        fl.setColumnStretch(1, 1)
+        fl.setColumnStretch(5, 1)
         v.addWidget(fg)
 
-        og = QGroupBox("การทำงาน")
-        ol = QFormLayout(og)
-        self.cb_mode = QComboBox()
-        self.cb_mode.addItem("โหมดจำลอง (ไม่ต้องมี Inspector)", MODE_SIMULATION)
-        self.cb_mode.addItem("PolyWorks|Inspector จริง (ผ่าน MSL)", MODE_INSPECTOR)
-        ol.addRow("โหมด", self.cb_mode)
-        self.sp_stable = QDoubleSpinBox()
-        self.sp_stable.setRange(0.5, 600)
-        self.sp_stable.setSuffix(" วินาที")
-        ol.addRow("ไฟล์ต้องนิ่ง (ขนาด/เวลาไม่เปลี่ยน)", self.sp_stable)
-        self.ed_marker = QLineEdit()
-        self.ed_marker.setPlaceholderText("เว้นว่างถ้าไม่ใช้  เช่น .done (ต้นทางเขียน PumpCover.stl.done เมื่อส่งเสร็จ)")
-        ol.addRow("ไฟล์สัญญาณส่งเสร็จ (ถ้ามี)", self.ed_marker)
-        self.sp_parallel = QSpinBox()
-        self.sp_parallel.setRange(1, 1)
-        self.sp_parallel.setEnabled(False)
-        ol.addRow("จำนวนงานวัดพร้อมกัน", self._with_note(
-            self.sp_parallel, "ล็อกไว้ที่ 1 จนกว่าจะยืนยันกับ Inspector, MSL และไลเซนส์จริง"))
-        self.sp_spc_default = QSpinBox()
-        self.sp_spc_default.setRange(2, 200)
-        ol.addRow("SPC ค่าเริ่มต้น (ชิ้น)", self.sp_spc_default)
-        v.addWidget(og)
-
-        ig = QGroupBox("การเชื่อมต่อ Inspector (โหมดจริง)")
-        il = QFormLayout(ig)
-        self.ed_runner = QLineEdit()
-        self.ed_runner.setPlaceholderText("ProgID หรือ {CLSID} ของ Workspace Manager - หาได้ด้วย tools\\inspector_probe.py")
-        il.addRow("COM class ของ Workspace Manager", self.ed_runner)
-        self.ed_serial_prop = QLineEdit()
-        self.ed_serial_prop.setPlaceholderText("ชื่อ Customizable Piece Property ที่เก็บ Serial (เว้นว่าง = ไม่ส่ง Serial เข้า Inspector)")
-        il.addRow("Piece Property สำหรับ Serial", self.ed_serial_prop)
-        il.addRow("", QLabel("ถ้า PolyWorks, Workspace หรือ Project ยังไม่ได้เปิด โปรแกรมจะเปิดให้อัตโนมัติ"))
-        self.ed_pw_exe = QLineEdit()
-        self.ed_pw_exe.setPlaceholderText("ว่าง = เปิดไฟล์ .pwk ด้วยโปรแกรมที่ Windows ตั้งไว้ (ควรเป็น PolyWorks 2026)")
-        bexe = QPushButton("เลือก…")
-        bexe.clicked.connect(self._browse_pw_exe)
-        h = QHBoxLayout()
-        h.addWidget(self.ed_pw_exe, 1)
-        h.addWidget(bexe)
-        il.addRow("โปรแกรม PolyWorks (.exe)", h)
-        bmac = QPushButton("เปิดโฟลเดอร์ macro สำหรับเปิดหน้าตั้งค่านี้จาก PolyWorks")
-        bmac.setToolTip("PWT_Settings_Inspector.pwmacro / PWT_Settings_WorkspaceManager.pwmacro "
-                        "ลากไปวางใน Custom Tab หรือ Macro Script ของ PolyWorks")
-        bmac.clicked.connect(self._open_macro_folder)
-        il.addRow("Macro PolyWorks", bmac)
-        self.ed_macro_dir = QLineEdit()
-        b = QPushButton("เลือก…")
-        b.clicked.connect(lambda: self._browse_dir(self.ed_macro_dir))
-        h = QHBoxLayout()
-        h.addWidget(self.ed_macro_dir, 1)
-        h.addWidget(b)
-        il.addRow("โฟลเดอร์ไฟล์ MSL", h)
-        self.ed_pw_version = QLineEdit()
-        self.ed_pw_version.setPlaceholderText("เช่น PolyWorks 2026 IR6")
-        il.addRow("เวอร์ชัน PolyWorks / IR", self.ed_pw_version)
-        v.addWidget(ig)
-
-        pg = QGroupBox("Project  (เปิด Project ใน Inspector แล้วกด 'ดึง Project จาก Inspector' จากนั้นเลือก Piece Template)")
+        pg = QGroupBox("Project  (เลือก Workspace หรือดึง Project ที่เปิดอยู่ แล้วเลือก Piece Template)")
         pl = QVBoxLayout(pg)
         self.tbl_proj = QTableWidget(0, 15)
         self.tbl_proj.setHorizontalHeaderLabels(["ใช้งาน", "ชื่อ Model (ในชื่อไฟล์)", "ชื่อ Project",
@@ -510,17 +552,23 @@ class MainWindow(QMainWindow):
                                                  "วิธีวัด", "Sequence (ว่าง = สร้างจาก Autogenerated)"])
         self.tbl_proj.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
         self.tbl_proj.horizontalHeader().setDefaultSectionSize(150)
-        self.tbl_proj.setColumnWidth(3, 320)
-        self.tbl_proj.setColumnWidth(4, 220)
+        self.tbl_proj.setColumnWidth(0, 70)
+        self.tbl_proj.setColumnWidth(1, 200)
+        self.tbl_proj.setColumnWidth(4, 260)
+        self.tbl_proj.setColumnWidth(5, 120)
+        self.tbl_proj.setColumnWidth(13, 190)
+        self.tbl_proj.horizontalHeader().setSectionResizeMode(3, QHeaderView.Stretch)
+        self.tbl_proj.setAlternatingRowColors(True)
+        self.tbl_proj.verticalHeader().setDefaultSectionSize(34)
         self.tbl_proj.verticalHeader().setVisible(False)
         self.tbl_proj.itemChanged.connect(self._proj_item_changed)
         pl.addWidget(self.tbl_proj)
         r = QHBoxLayout()
-        bws = big_button("เลือก Workspace (.pwk)…", "#1565c0")
+        bws = big_button("เลือก Workspace (.pwk)…", ACCENT)
         bws.setToolTip("เลือกไฟล์ Workspace แล้วโปรแกรมจะเปิดใน PolyWorks และเพิ่มทุก Project ในนั้นลงตาราง")
         bws.clicked.connect(self.on_pick_workspace)
         r.addWidget(bws)
-        bdisc = big_button("ดึง Project ที่เปิดอยู่", "#6a1b9a")
+        bdisc = big_button("ดึง Project ที่เปิดอยู่", "#4338ca")
         bdisc.setToolTip("อ่านรายชื่อ Project ที่เปิดอยู่ใน PolyWorks|Inspector พร้อม Piece Template, Report, "
                          "Data Object ของแต่ละ Project แล้วเพิ่มลงตาราง")
         bdisc.clicked.connect(self.on_discover_projects)
@@ -546,7 +594,7 @@ class MainWindow(QMainWindow):
         bimport.clicked.connect(self.on_import_settings)
         bcheck = QPushButton("ตรวจความพร้อม")
         bcheck.clicked.connect(self.on_check_settings)
-        bsave = big_button("บันทึกการตั้งค่า", "#1565c0")
+        bsave = big_button("บันทึกการตั้งค่า", OK_GREEN)
         bsave.clicked.connect(self.on_save_settings)
         r.addWidget(self.lbl_settings, 1)
         r.addWidget(bimport)
@@ -554,6 +602,102 @@ class MainWindow(QMainWindow):
         r.addWidget(bsave)
         v.addLayout(r)
         return w
+
+    # ------------------------------------------------------------------ general settings dialog
+    def _build_settings_dialog(self) -> QDialog:
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Settings - ตั้งค่าทั่วไป")
+        dlg.setMinimumWidth(760)
+        v = QVBoxLayout(dlg)
+        v.setContentsMargins(16, 16, 16, 12)
+        v.setSpacing(12)
+
+        og = QGroupBox("การทำงาน")
+        ol = QFormLayout(og)
+        ol.setVerticalSpacing(8)
+        self.cb_mode = QComboBox()
+        self.cb_mode.addItem("โหมดจำลอง (ไม่ต้องมี Inspector)", MODE_SIMULATION)
+        self.cb_mode.addItem("PolyWorks|Inspector จริง (ผ่าน MSL)", MODE_INSPECTOR)
+        ol.addRow("โหมด", self.cb_mode)
+        self.sp_stable = QDoubleSpinBox()
+        self.sp_stable.setRange(0.5, 600)
+        self.sp_stable.setSuffix(" วินาที")
+        ol.addRow("ไฟล์ต้องนิ่ง (ขนาด/เวลาไม่เปลี่ยน)", self.sp_stable)
+        self.ed_marker = QLineEdit()
+        self.ed_marker.setPlaceholderText("เว้นว่างถ้าไม่ใช้  เช่น .done (ต้นทางเขียน PumpCover.stl.done เมื่อส่งเสร็จ)")
+        ol.addRow("ไฟล์สัญญาณส่งเสร็จ (ถ้ามี)", self.ed_marker)
+        self.sp_parallel = QSpinBox()
+        self.sp_parallel.setRange(1, 1)
+        self.sp_parallel.setEnabled(False)
+        ol.addRow("จำนวนงานวัดพร้อมกัน", self._with_note(
+            self.sp_parallel, "ล็อกไว้ที่ 1 จนกว่าจะยืนยันกับ Inspector, MSL และไลเซนส์จริง"))
+        self.sp_spc_default = QSpinBox()
+        self.sp_spc_default.setRange(2, 200)
+        ol.addRow("SPC ค่าเริ่มต้น (ชิ้น)", self.sp_spc_default)
+        v.addWidget(og)
+
+        ig = QGroupBox("การเชื่อมต่อ Inspector (โหมดจริง)")
+        il = QFormLayout(ig)
+        il.setVerticalSpacing(8)
+        self.ed_runner = QLineEdit()
+        self.ed_runner.setPlaceholderText("ProgID หรือ {CLSID} ของ Workspace Manager - หาได้ด้วย tools\\inspector_probe.py")
+        il.addRow("COM class ของ Workspace Manager", self.ed_runner)
+        self.ed_serial_prop = QLineEdit()
+        self.ed_serial_prop.setPlaceholderText("ชื่อ Customizable Piece Property ที่เก็บ Serial (เว้นว่าง = ไม่ส่ง Serial เข้า Inspector)")
+        il.addRow("Piece Property สำหรับ Serial", self.ed_serial_prop)
+        note = QLabel("ถ้า PolyWorks, Workspace หรือ Project ยังไม่ได้เปิด โปรแกรมจะเปิดให้อัตโนมัติ")
+        note.setObjectName("hint")
+        note.setWordWrap(True)
+        il.addRow("", note)
+        self.ed_pw_exe = QLineEdit()
+        self.ed_pw_exe.setPlaceholderText("ว่าง = เปิดไฟล์ .pwk ด้วยโปรแกรมที่ Windows ตั้งไว้ (ควรเป็น PolyWorks 2026)")
+        bexe = QPushButton("เลือก…")
+        bexe.clicked.connect(self._browse_pw_exe)
+        h = QHBoxLayout()
+        h.addWidget(self.ed_pw_exe, 1)
+        h.addWidget(bexe)
+        il.addRow("โปรแกรม PolyWorks (.exe)", h)
+        bmac = QPushButton("เปิดโฟลเดอร์ macro สำหรับเปิดโปรแกรมนี้จาก PolyWorks")
+        bmac.setToolTip("PWT_Settings_Inspector.pwmacro / PWT_Settings_WorkspaceManager.pwmacro "
+                        "ลากไปวางใน Custom Tab หรือ Macro Script ของ PolyWorks")
+        bmac.clicked.connect(self._open_macro_folder)
+        il.addRow("Macro PolyWorks", bmac)
+        self.ed_macro_dir = QLineEdit()
+        b = QPushButton("เลือก…")
+        b.clicked.connect(lambda: self._browse_dir(self.ed_macro_dir))
+        h = QHBoxLayout()
+        h.addWidget(self.ed_macro_dir, 1)
+        h.addWidget(b)
+        il.addRow("โฟลเดอร์ไฟล์ MSL", h)
+        self.ed_pw_version = QLineEdit()
+        self.ed_pw_version.setPlaceholderText("เช่น PolyWorks 2026 IR6")
+        il.addRow("เวอร์ชัน PolyWorks / IR", self.ed_pw_version)
+        v.addWidget(ig)
+
+        r = QHBoxLayout()
+        hint = QLabel("ค่าในหน้านี้ใช้งานเมื่อกด 'บันทึกการตั้งค่า'")
+        hint.setObjectName("hint")
+        r.addWidget(hint, 1)
+        bclose = QPushButton("ปิด")
+        bclose.clicked.connect(dlg.reject)
+        bsave = big_button("บันทึกการตั้งค่า", ACCENT)
+        bsave.clicked.connect(lambda: self.on_save_settings() and dlg.accept())
+        r.addWidget(bclose)
+        r.addWidget(bsave)
+        v.addLayout(r)
+        return dlg
+
+    def open_settings(self):
+        self.dlg_settings.show()
+        self.dlg_settings.raise_()
+        self.dlg_settings.activateWindow()
+
+    def _open_dir(self, ed: QLineEdit):
+        d = ed.text().strip()
+        if d and os.path.isdir(d):
+            QDesktopServices.openUrl(QUrl.fromLocalFile(d))
+        else:
+            self.statusBar().showMessage(f"ไม่พบโฟลเดอร์: {d or '(ว่าง)'}", 6000)
 
     def _with_note(self, widget, note):
         box = QWidget()
@@ -620,12 +764,14 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "สร้าง macro ไม่ได้", "เขียนไฟล์ macro ไม่ได้")
 
     def bring_to_front(self, tab: str = "floor"):
-        idx = {"floor": 0, "history": 1, "settings": 2}.get(tab, 0)
+        idx = {"setup": TAB_SETUP, "floor": TAB_FLOOR, "history": TAB_HISTORY, "settings": TAB_SETUP}.get(tab, TAB_FLOOR)
         self.tabs.setCurrentIndex(idx)
         self.setWindowState((self.windowState() & ~Qt.WindowMinimized) | Qt.WindowActive)
         self.show()
         self.raise_()
         self.activateWindow()
+        if tab == "settings":
+            self.open_settings()
 
     def _show_optional_cols(self, on: bool):
         for c in self.OPTIONAL_COLS:
@@ -868,7 +1014,7 @@ class MainWindow(QMainWindow):
     def on_save_settings(self):
         if self.engine.current is not None or self.engine.monitoring:
             QMessageBox.warning(self, "บันทึกไม่ได้", "กรุณาหยุด Monitoring และรอให้งานปัจจุบันจบก่อนแก้การตั้งค่า")
-            return
+            return False
         new = self._form_to_cfg()
         new.save(self.cfg_path)
         self.engine.shutdown()
@@ -878,6 +1024,7 @@ class MainWindow(QMainWindow):
         self.sp_spc_n.setValue(new.spc_n)
         self.on_check_settings()
         self.statusBar().showMessage(f"บันทึกการตั้งค่าแล้ว ({self.cfg_path})", 8000)
+        return True
 
     # ------------------------------------------------------------------ periodic refresh
     def refresh(self):
@@ -888,13 +1035,13 @@ class MainWindow(QMainWindow):
         self.btn_stopjob.setEnabled(running or e.monitoring)
         if e.monitoring:
             self.lbl_mon.setText("● กำลังเฝ้าโฟลเดอร์")
-            self.lbl_mon.setStyleSheet("color:#2e7d32")
+            self.lbl_mon.setStyleSheet(self._chip_style("#dcfce7", OK_GREEN))
         elif running:
             self.lbl_mon.setText("● หยุด Monitoring แล้ว: รองานปัจจุบันจบ ไม่เริ่มงานถัดไป")
-            self.lbl_mon.setStyleSheet("color:#ef8f00")
+            self.lbl_mon.setStyleSheet(self._chip_style("#fef3c7", "#92400e"))
         else:
             self.lbl_mon.setText("○ ไม่ได้ Monitoring")
-            self.lbl_mon.setStyleSheet("color:#777")
+            self.lbl_mon.setStyleSheet(self._chip_style("#f3f4f6", MUTED))
 
         job = self.hist.get(e.current.id) if running else None
         if job:
@@ -927,7 +1074,7 @@ class MainWindow(QMainWindow):
                     self.cur[k].setText("-")
                 self.progress.setValue(0)
         self._refresh_queue()
-        if self.tabs.currentIndex() == 1:
+        if self.tabs.currentIndex() == TAB_HISTORY:
             self.refresh_history()
 
     def _refresh_queue(self):
