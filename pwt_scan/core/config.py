@@ -104,6 +104,7 @@ class AppConfig:
         projects = [ProjectConfig(**{k: v for k, v in p.items() if k in ProjectConfig.__dataclass_fields__})
                     for p in d.pop("projects", [])]
         insp_d = {k: v for k, v in d.pop("inspector", {}).items() if k in InspectorConfig.__dataclass_fields__}
+        insp_d.pop("start_module_if_needed", None)     # always open automatically (user request, 0.3.2)
         insp = InspectorConfig(**insp_d)
         sim = SimulationConfig(**d.pop("simulation", {}))
         known = {k: v for k, v in d.items() if k in cls.__dataclass_fields__}
