@@ -1,6 +1,12 @@
 # Commands verified in: PolyWorks|Inspector Command Reference (msl/iminspect_CmdDesc.htm)
 # Lines starting with # are removed by the program before sending to Inspector.
 # {{NAME}} is replaced by a quoted MSCL string (or an array literal) before execution.
-# FILE EXPORT_FORMATTED_REPORT PDF ( pdf file, open after export "On"/"Off", object name overrides selection )
+# As recorded by the user (Inspector 2026 IR6, 10 Dec 2026):
+#   TREEVIEW OBJECT SELECT NONE
+#   TREEVIEW FORMATTED_REPORT SELECT ( 1, "On" )
+#   FILE EXPORT_FORMATTED_REPORT PDF ( "D:\PWT\PDF Reports\IMPart Report.pdf", "On", "report 1" )
+# 2nd argument = open the PDF after export; "Off" so no viewer pops up on the production PC.
 MACRO END_ON_ERROR ( "On" )
+TREEVIEW OBJECT SELECT NONE
+TREEVIEW FORMATTED_REPORT SELECT ( {{REPORT_INDEX}}, "On" )
 FILE EXPORT_FORMATTED_REPORT PDF ( {{PDF_PATH}}, "Off", {{REPORT_NAME}} )

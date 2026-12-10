@@ -19,6 +19,7 @@ class FakeCC:
         self.scripts, self.vars, self.fail_on = [], {}, fail_on
         self.data_objects, self.import_adds = ["IMPart.stl"], False
         self.source = ""
+        self.reports = ["report 1", "Report OK-NG"]
         self.templates, self.props, self.piece_new_ok = ["PT Scan", "PT"], ["Serial Number"], True
 
     def ScriptExecuteFromBuffer(self, script, args):
@@ -33,6 +34,8 @@ class FakeCC:
                              pwt_m1=[""] if self.piece_new_ok else ["Piece template not found"])
         if "PIECE PROPERTIES CUSTOMIZABLE (" in script:
             self.vars.update(pwt_e1=["No Error"])
+        if "TREEVIEW FORMATTED_REPORT NAME ALL GET" in script:
+            self.vars["pwt_reports"] = list(self.reports)
         m = re.search(r'EDIT OBJECT DELETE \( \{ "([^"]+)" \} \)', script)
         if m and m.group(1) in self.data_objects:
             self.data_objects.remove(m.group(1))
@@ -529,3 +532,23 @@ def test_measure_aligns_extracts_then_play_extraction():
     i_extract = sent.index('MEASURE EXTRACT MEASURED ( { "circle 1", "surf pt 1" } )')
     assert i_align < i_extract
     assert fake.scripts[-1].rstrip().endswith("PIECE PLAY_EXTRACTION")
+
+
+def test_pdf_selects_report_like_command_history(tmp_path):
+    a, fake, _ = make()
+    j = job()
+    a.open_project(j)
+    a.export_pdf(j, str(tmp_path / "out" / "x.pdf"))
+    sent = fake.scripts[-1]
+    assert "TREEVIEW OBJECT SELECT NONE" in sent
+    assert 'TREEVIEW FORMATTED_REPORT SELECT ( 2, "On" )' in sent
+    assert re.search(r'FILE EXPORT_FORMATTED_REPORT PDF \( ".*x\.pdf", "Off", "Report OK-NG" \)', sent)
+
+
+def test_pdf_unknown_report_is_reported(tmp_path):
+    a, fake, _ = make()
+    fake.reports = ["report 1"]
+    j = job()
+    a.open_project(j)
+    with pytest.raises(StepError, match="report 1"):
+        a.export_pdf(j, str(tmp_path / "x.pdf"))

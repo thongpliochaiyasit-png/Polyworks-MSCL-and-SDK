@@ -392,6 +392,10 @@ class Engine:
 
             def do_pdf():
                 self.adapter.export_pdf(job, str(pdf))
+                for _ in range(30 if not self.adapter.simulated else 0):   # Inspector may finish writing a bit later
+                    if pdf.exists() and pdf.stat().st_size > 0:
+                        break
+                    time.sleep(1)
                 if not pdf.exists() or pdf.stat().st_size == 0:
                     raise StepError("Inspector แจ้งว่าส่งออกแล้ว แต่ไม่พบไฟล์ PDF หรือไฟล์ว่าง")
                 self.h.update(job, pdf_path=str(pdf))

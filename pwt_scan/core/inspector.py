@@ -584,13 +584,18 @@ class ComInspector(InspectorAdapter):
     def export_pdf(self, job, pdf_path):
         p = self._project(job)
         report = (p.report_name or "").strip()
+        reports = self._run("list_reports", job).var_strs("pwt_reports")
+        if not reports:
+            raise StepError("Project ไม่มี Formatted Report ให้ส่งออก PDF")
         if not report:
-            reports = self._run("list_reports", job).var_strs("pwt_reports")
-            if not reports:
-                raise StepError("Project ไม่มี Formatted Report ให้ส่งออก PDF")
             report = reports[0]
+        if report not in reports:
+            raise StepError(f"ไม่พบ Formatted Report '{report}' (มี: {', '.join(reports)}) แก้ช่อง Formatted Report ในตั้งค่า")
+        os.makedirs(os.path.dirname(os.path.abspath(pdf_path)), exist_ok=True)
         self._run("export_pdf", job, {"PDF_PATH": msl_str(os.path.abspath(pdf_path)),
+                                      "REPORT_INDEX": str(reports.index(report) + 1),
                                       "REPORT_NAME": msl_str(report)})
+        self.notes.append(f"ส่งออก PDF จาก '{report}': {pdf_path}")
 
     def piece_saved_in_inspector(self, job):
         # The piece may exist but not be saved; PIECE NAME ALL GET cannot tell that apart -> None
