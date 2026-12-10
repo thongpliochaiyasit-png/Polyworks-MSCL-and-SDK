@@ -325,7 +325,8 @@ class ComInspector(InspectorAdapter):
                                                         on_wait=self._abort_wait_if_cancelled)
             return pc.inspector_command_center(self._wm, job.project_ref, job.project_name,
                                                self.cfg.start_module_if_needed, self.cfg.launch_timeout_s,
-                                               on_wait=self._abort_wait_if_cancelled, log=self.notes.append)
+                                               on_wait=self._abort_wait_if_cancelled, log=self.notes.append,
+                                               package=self.cfg.inspector_package)
         except pc.ComError as e:
             raise StepError(str(e)) from e
 
@@ -460,11 +461,17 @@ class ComInspector(InspectorAdapter):
                   if data_steps else "")
         self._run("play_inspection", job, {"IGNORE_LINE": ignore})
 
-    def discover(self, pwk: str, project: str) -> dict[str, list[str]]:
-        """Read-only listing of an open project (Settings helper). Uses its own COM session."""
+    def _wm_for_settings(self, pwk: str | None = None):
         from . import polyworks_com as pc
-        wm = pc.connect_workspace_manager(self.cfg.workspace_manager_class)
-        cc = pc.inspector_command_center(wm, pwk, project, False)
+        return pc.connect_workspace_manager(self.cfg.workspace_manager_class, pwk, self.cfg.polyworks_exe,
+                                            self.cfg.launch_timeout_s)
+
+    def discover(self, pwk: str, project: str, open_if_needed: bool = False) -> dict[str, list[str]]:
+        """Read-only listing of a project (Settings helper). Uses its own COM session."""
+        from . import polyworks_com as pc
+        wm = self._wm_for_settings(pwk if open_if_needed else None)
+        cc = pc.inspector_command_center(wm, pwk, project, open_if_needed, self.cfg.launch_timeout_s,
+                                         package=self.cfg.inspector_package)
         tpl = (self.macro_dir / STEP_MACROS["discover"]).read_text(encoding="utf-8")
         cc.run_script(render_macro(tpl, {}), STEP_MACROS["discover"])
         return {k: _strs(cc, v) for k, v in [("templates", "pwt_tpls"), ("reports", "pwt_reports"),
@@ -473,8 +480,12 @@ class ComInspector(InspectorAdapter):
 
     def running_projects(self) -> list[tuple[str, str]]:
         from . import polyworks_com as pc
-        wm = pc.connect_workspace_manager(self.cfg.workspace_manager_class)
-        return pc.running_inspector_projects(wm)
+        return pc.running_inspector_projects(self._wm_for_settings())
+
+    def workspace_projects(self, pwk: str) -> list[str]:
+        """Inspector projects inside a .pwk (opens PolyWorks / the workspace when needed)."""
+        from . import polyworks_com as pc
+        return pc.workspace_projects(self._wm_for_settings(pwk), pwk)
 
     def save_piece(self, job):
         p = self._project(job)

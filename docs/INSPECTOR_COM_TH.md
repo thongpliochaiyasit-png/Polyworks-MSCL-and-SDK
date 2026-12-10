@@ -68,3 +68,11 @@ IID และลำดับเมธอดของแต่ละ interface �
 
 ใช้ `IIMWorkspaceManager2::RunningModulesGet` หา Project ที่เปิดอยู่ใน Inspector แล้วรัน `00_discover` (คำสั่ง GET ล้วน) เพื่ออ่าน Piece Template, Formatted Report, Data Object, Control View, Alignment Group และ Sequence ของแต่ละ Project
 เอกสาร SDK ที่มีไม่มีเมธอดสำหรับอ่านรายชื่อ Project ใน .pwk ที่ยังไม่ได้เปิด จึงต้องเปิด Project ใน Inspector ก่อน
+
+## เปิด Workspace / Project อัตโนมัติ และอ่านรายชื่อ Project (Workspace Manager Command Reference: `msl/polyworks_CmdDesc.htm`)
+
+รันผ่าน `IIMWorkspaceManager::CommandCenterCreate`
+1. `WORKSPACE SET_AS_ACTIVE ( "ไฟล์.pwk" )` ถ้าไม่สำเร็จ (ยังไม่เปิด) จึง `FILE OPEN_WORKSPACE ( { "ไฟล์.pwk" } )` แล้ว `WORKSPACE SET_AS_ACTIVE`
+2. รายชื่อ Project: `TREEVIEW POLYWORKS_INSPECTOR_PROJECT COUNT GET` และ `TREEVIEW POLYWORKS_INSPECTOR_PROJECT NAME GET ( i, … )`
+3. เปิด Project แบบเดียวกับดับเบิลคลิก (Command History ของผู้ใช้): `TREEVIEW OBJECT SELECT NONE`, `TREEVIEW POLYWORKS_INSPECTOR_PROJECT SELECT ( i, "On" )`, `MODULE POLYWORKS_INSPECTOR START USING_OBJECTS ( , , id, "On", "Premium" )` ("On" = รอจน Inspector พร้อม)
+ไม่ใช้ `IIMWorkspaceManager2::ModuleStart` แล้ว เพราะบน 2026 IR6 ทำให้ Workspace ถูกปิดเองและ Inspector ไม่เปิด

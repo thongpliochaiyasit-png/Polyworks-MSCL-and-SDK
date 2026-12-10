@@ -426,7 +426,7 @@ def test_pdf_uses_first_report_when_not_configured(tmp_path):
     assert re.search(r'FILE EXPORT_FORMATTED_REPORT PDF \( ".*x\.pdf", "Off", "report 1" \)', "\n".join(fake.scripts))
 
 
-def test_module_start_null_then_waits_for_module(monkeypatch):
+def test_project_not_open_is_opened_with_workspace_manager_commands(monkeypatch):
     from pwt_scan.core import polyworks_com as pc
     monkeypatch.setattr(pc, "IIMInspect", object(), raising=False)
     monkeypatch.setattr("time.sleep", lambda s: None)
@@ -442,7 +442,20 @@ def test_module_start_null_then_waits_for_module(monkeypatch):
         def ProjectGetCurrent(self):
             return Proj()
 
-    wmcc = FakeCC()
+    class WMCC(FakeCC):
+        opened = False
+
+        def ScriptExecuteFromBuffer(self, script, args):
+            self.scripts.append(script)
+            if "FILE OPEN_WORKSPACE" in script:
+                WMCC.opened = True
+            if "COUNT GET" in script:
+                self.vars["pwt_n"] = ["2"]
+            if "NAME GET" in script:
+                self.vars.update(pwt_p1=["Other"], pwt_p2=["IMPart"])
+            return FAIL if "SET_AS_ACTIVE" in script and not WMCC.opened else OK
+
+    wmcc = WMCC()
 
     class WM:
         gets = 0
@@ -455,11 +468,36 @@ def test_module_start_null_then_waits_for_module(monkeypatch):
             return Mod() if WM.gets >= 3 else None
 
         def ModuleStart(self, t, pwk, name):
-            return None
+            raise AssertionError("ModuleStart closed the workspace on 2026 IR6 - must not be used")
 
     logs = []
     cc = pc.inspector_command_center(WM(), r"C:\W\a.pwk", "IMPart", True, timeout_s=60, log=logs.append)
     assert isinstance(cc, CommandCenter) and WM.gets == 3
-    assert 'FILE OPEN_WORKSPACE ( "C:\\W\\a.pwk" )' in wmcc.scripts[0]
-    assert wmcc.scripts[0].startswith('version "7.0"')
-    assert "OPEN_WORKSPACE" in logs[0] and "ModuleStart" in logs[1] and "แล้ว" in logs[-1]
+    sent = "\n".join(wmcc.scripts)
+    assert 'WORKSPACE SET_AS_ACTIVE ( "C:\\W\\a.pwk" )' in sent
+    assert 'FILE OPEN_WORKSPACE ( { "C:\\W\\a.pwk" } )' in sent
+    assert 'TREEVIEW POLYWORKS_INSPECTOR_PROJECT SELECT ( 2, "On" )' in sent
+    assert 'MODULE POLYWORKS_INSPECTOR START USING_OBJECTS ( , , pwt_mid, "On", "Premium" )' in sent
+    assert all(sc.startswith('version "7.0"') for sc in wmcc.scripts)
+    assert "OPEN_WORKSPACE" in logs[0] and "START USING_OBJECTS" in logs[1] and "แล้ว" in logs[-1]
+
+
+def test_workspace_projects_lists_names(monkeypatch):
+    from pwt_scan.core import polyworks_com as pc
+
+    class WMCC(FakeCC):
+        def ScriptExecuteFromBuffer(self, script, args):
+            self.scripts.append(script)
+            if "COUNT GET" in script:
+                self.vars["pwt_n"] = ["2"]
+            if "NAME GET" in script:
+                self.vars.update(pwt_p1=["IMPart"], pwt_p2=["ThrottleBody"])
+            return OK
+
+    wmcc = WMCC()
+
+    class WM:
+        def CommandCenterCreate(self):
+            return wmcc
+
+    assert pc.workspace_projects(WM(), r"C:\W\a.pwk") == ["IMPart", "ThrottleBody"]

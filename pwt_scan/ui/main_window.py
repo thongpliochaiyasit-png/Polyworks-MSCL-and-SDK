@@ -511,7 +511,11 @@ class MainWindow(QMainWindow):
         self.tbl_proj.itemChanged.connect(self._proj_item_changed)
         pl.addWidget(self.tbl_proj)
         r = QHBoxLayout()
-        bdisc = big_button("ดึง Project จาก Inspector", "#6a1b9a")
+        bws = big_button("เลือก Workspace (.pwk)…", "#1565c0")
+        bws.setToolTip("เลือกไฟล์ Workspace แล้วโปรแกรมจะเปิดใน PolyWorks และเพิ่มทุก Project ในนั้นลงตาราง")
+        bws.clicked.connect(self.on_pick_workspace)
+        r.addWidget(bws)
+        bdisc = big_button("ดึง Project ที่เปิดอยู่", "#6a1b9a")
         bdisc.setToolTip("อ่านรายชื่อ Project ที่เปิดอยู่ใน PolyWorks|Inspector พร้อม Piece Template, Report, "
                          "Data Object ของแต่ละ Project แล้วเพิ่มลงตาราง")
         bdisc.clicked.connect(self.on_discover_projects)
@@ -620,6 +624,68 @@ class MainWindow(QMainWindow):
             return w.currentText().strip()
         return self._cell(self.tbl_proj, r, 4)
 
+    def _apply_discovery(self, r: int, info: dict):
+        t = self.tbl_proj
+        self._set_template_choices(r, info["templates"], self._template_of_row(r))
+        for col, key in [(6, "reports"), (7, "control_views"), (9, "data"), (10, "alignment_groups"),
+                         (14, "sequences")]:
+            it = t.item(r, col)
+            if it is not None and info[key]:
+                it.setToolTip("ใน Project มี: " + ", ".join(info[key]))
+
+    def _row_for(self, pwk: str, name: str):
+        t = self.tbl_proj
+        for r in range(t.rowCount()):
+            if self._cell(t, r, 3).lower() == pwk.lower() and \
+                    (self._cell(t, r, 2) or self._cell(t, r, 1)).lower() == name.lower():
+                return r
+        return None
+
+    def on_pick_workspace(self):
+        if self.engine.current is not None:
+            QMessageBox.warning(self, "กำลังวัดงาน", "รอให้งานปัจจุบันจบก่อน")
+            return
+        f, _ = QFileDialog.getOpenFileName(self, "เลือกไฟล์ Workspace ของ PolyWorks", "",
+                                           "PolyWorks Workspace (*.pwk)")
+        if not f:
+            return
+        pwk = os.path.normpath(f)
+        insp = ComInspector(self._form_to_cfg())
+        self.setCursor(Qt.WaitCursor)
+        try:
+            names = insp.workspace_projects(pwk)
+        except Exception as e:
+            self.unsetCursor()
+            QMessageBox.warning(self, "อ่าน Workspace ไม่ได้", str(e))
+            return
+        self.unsetCursor()
+        if not names:
+            QMessageBox.information(self, "ไม่พบ Project", f"ไม่มี Project ของ Inspector ใน {pwk}")
+            return
+        rows = {}
+        for name in names:
+            r = self._row_for(pwk, name)
+            if r is None:
+                r = self._add_proj_row(ProjectConfig(name, project_ref=pwk, project_name=name))
+            rows[name] = r
+        ask = QMessageBox.question(self, "อ่านรายชื่อ Piece Template",
+                                   f"พบ {len(names)} Project: {', '.join(names)}\n\n"
+                                   "ให้โปรแกรมเปิดแต่ละ Project ใน Inspector เพื่ออ่านรายชื่อ Piece Template เลยไหม?\n"
+                                   "(ถ้าไม่ ให้พิมพ์ชื่อ Template เอง)")
+        failed = []
+        if ask == QMessageBox.Yes:
+            self.setCursor(Qt.WaitCursor)
+            for name, r in rows.items():
+                try:
+                    self._apply_discovery(r, insp.discover(pwk, name, open_if_needed=True))
+                except Exception as e:
+                    failed.append(f"{name}: {e}")
+            self.unsetCursor()
+        self.lbl_settings.setStyleSheet("color:#1565c0")
+        self.lbl_settings.setText(f"เพิ่ม/อัปเดต {len(names)} Project จาก {os.path.basename(pwk)}"
+                                  + (" • อ่านไม่ได้: " + "; ".join(failed) if failed else "")
+                                  + " • ตรวจ Piece Template แล้วกด 'บันทึกการตั้งค่า'")
+
     def on_discover_projects(self):
         if self.engine.current is not None:
             QMessageBox.warning(self, "กำลังวัดงาน", "รอให้งานปัจจุบันจบก่อน แล้วค่อยดึง Project จาก Inspector")
@@ -649,12 +715,7 @@ class MainWindow(QMainWindow):
                 added.append(name)
             else:
                 updated.append(name)
-            self._set_template_choices(r, info["templates"], self._template_of_row(r))
-            for col, key in [(6, "reports"), (7, "control_views"), (9, "data"), (10, "alignment_groups"),
-                             (14, "sequences")]:
-                it = t.item(r, col)
-                if it is not None and info[key]:
-                    it.setToolTip("ใน Project มี: " + ", ".join(info[key]))
+            self._apply_discovery(r, info)
         self.unsetCursor()
         if not running:
             QMessageBox.information(self, "ไม่พบ Project", "ยังไม่มี Project ที่เปิดอยู่ใน Inspector\n"

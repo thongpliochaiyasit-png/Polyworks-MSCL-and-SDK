@@ -259,16 +259,63 @@ def connect_workspace_manager(class_id: str, launch_pwk: str | None = None, exe:
     return obj
 
 
-def open_workspace(wm, pwk_path: str) -> None:
-    if '"' in pwk_path:
-        raise ComError(f"path มีเครื่องหมาย \" ใช้ไม่ได้: {pwk_path}")
+# ---- Workspace Manager MSCL (msl/polyworks_CmdDesc.htm, Workspace Manager Command Reference 2026) ----
+def _q(value: str) -> str:
+    if '"' in value or "\n" in value or "\r" in value:
+        raise ComError(f"ค่า {value!r} มีอักขระที่ใส่ในคำสั่ง MSL ไม่ได้")
+    return f'"{value}"'
+
+
+def wm_command_center(wm) -> "CommandCenter":
     try:
-        cc = CommandCenter(wm.CommandCenterCreate())
-        cc.run_script(f'FILE OPEN_WORKSPACE ( "{pwk_path}" )', "FILE OPEN_WORKSPACE")
-    except ComError:
-        raise
+        return CommandCenter(wm.CommandCenterCreate())
     except Exception as e:
-        raise ComError(f"เปิด Workspace '{pwk_path}' ไม่ได้: {e}") from e
+        raise ComError(f"สร้าง Command Center ของ Workspace Manager ไม่ได้: {e}") from e
+
+
+def open_workspace(wm, pwk_path: str, log=None) -> None:
+    """Make pwk_path the active workspace: WORKSPACE SET_AS_ACTIVE if it is already open, otherwise
+    FILE OPEN_WORKSPACE ( { path } ) then WORKSPACE SET_AS_ACTIVE."""
+    cc = wm_command_center(wm)
+    try:
+        cc.run_script(f"WORKSPACE SET_AS_ACTIVE ( {_q(pwk_path)} )", "WORKSPACE SET_AS_ACTIVE")
+        return
+    except ComError:
+        pass
+    if log:
+        log(f"เปิด Workspace: FILE OPEN_WORKSPACE ( {pwk_path} )")
+    cc.run_script(f"FILE OPEN_WORKSPACE ( {{ {_q(pwk_path)} }} )\nWORKSPACE SET_AS_ACTIVE ( {_q(pwk_path)} )",
+                  "FILE OPEN_WORKSPACE")
+
+
+def workspace_projects(wm, pwk_path: str) -> list[str]:
+    """Inspector project names of a workspace (opens it in the Workspace Manager if needed)."""
+    open_workspace(wm, pwk_path)
+    cc = wm_command_center(wm)
+    cc.run_script("DECLARE pwt_n\nTREEVIEW POLYWORKS_INSPECTOR_PROJECT COUNT GET ( pwt_n )",
+                  "TREEVIEW POLYWORKS_INSPECTOR_PROJECT COUNT GET")
+    n = int(float((cc.var_strs("pwt_n") or ["0"])[0] or 0))
+    if n <= 0:
+        return []
+    lines = [f"DECLARE pwt_p{i}\nTREEVIEW POLYWORKS_INSPECTOR_PROJECT NAME GET ( {i}, pwt_p{i} )" for i in range(1, n + 1)]
+    cc.run_script("\n".join(lines), "TREEVIEW POLYWORKS_INSPECTOR_PROJECT NAME GET")
+    return [(cc.var_strs(f"pwt_p{i}") or [""])[0] for i in range(1, n + 1)]
+
+
+def start_inspector(wm, pwk_path: str, project_name: str, package: str = "Premium") -> None:
+    """Open a project the way the Workspace Manager records a manual double-click (user's Command History,
+    2026 IR6): select the project in the active workspace's tree, then
+    MODULE POLYWORKS_INSPECTOR START USING_OBJECTS ( , , id, wait, package ) - "On" = wait until ready."""
+    names = workspace_projects(wm, pwk_path)
+    if project_name not in names:
+        raise ComError(f"ไม่พบ Project '{project_name}' ใน Workspace '{pwk_path}' (มี: {', '.join(names) or '-'})")
+    idx = names.index(project_name) + 1
+    cc = wm_command_center(wm)
+    cc.run_script("DECLARE pwt_mid\n"
+                  "TREEVIEW OBJECT SELECT NONE\n"
+                  f"TREEVIEW POLYWORKS_INSPECTOR_PROJECT SELECT ( {idx}, \"On\" )\n"
+                  f"MODULE POLYWORKS_INSPECTOR START USING_OBJECTS ( , , pwt_mid, \"On\", {_q(package)} )",
+                  "MODULE POLYWORKS_INSPECTOR START USING_OBJECTS")
 
 
 def _module_get(wm, pwk, project_name):
@@ -280,28 +327,23 @@ def _module_get(wm, pwk, project_name):
 
 
 def inspector_command_center(wm, pwk_path: str, project_name: str, start_if_needed: bool,
-                             timeout_s: float = 180.0, on_wait=None, log=None) -> CommandCenter:
+                             timeout_s: float = 180.0, on_wait=None, log=None,
+                             package: str = "Premium") -> CommandCenter:
     import time
     pwk = pwk_path or None          # None = current workspace (per IIMWorkspaceManager2 docs)
     module = _module_get(wm, pwk, project_name)
     if not module:
         if not start_if_needed:
             raise ComError(f"Project '{project_name}' ไม่ได้เปิดอยู่ใน Inspector")
-        if pwk_path:
-            # Same command the Workspace Manager records when the user opens the workspace by hand
-            # (user's Command History, PolyWorks 2026 IR6): FILE OPEN_WORKSPACE ( "path" )
-            if log:
-                log(f"เปิด Workspace: FILE OPEN_WORKSPACE ( '{pwk_path}' )")
-            open_workspace(wm, pwk_path)
-            pwk = None              # the workspace is now the current one
+        if not pwk_path:
+            raise ComError(f"Project '{project_name}' ไม่ได้เปิดอยู่ และไม่ได้ระบุไฟล์ Workspace (.pwk) ให้เปิด")
+        open_workspace(wm, pwk_path, log)
         if log:
-            log(f"Project '{project_name}' ยังไม่ได้เปิด: สั่ง ModuleStart ( Inspector, current workspace, '{project_name}' )")
-        try:
-            module = wm.ModuleStart(E_PW_MODULE_TYPE_IMINSPECT, pwk, project_name)
-            module = module if module else None
-        except Exception as e:
-            raise ComError(f"เปิด Inspector กับ Project '{project_name}' ไม่ได้: {e}") from e
-        # 2026 IR6: ModuleStart can return NULL while Inspector is still loading -> wait for ModuleGet
+            log(f"เปิด Project '{project_name}': เลือกใน Workspace แล้ว MODULE POLYWORKS_INSPECTOR START "
+                f"USING_OBJECTS ( , , id, \"On\", \"{package}\" )")
+        start_inspector(wm, pwk_path, project_name, package)
+        module = _module_get(wm, pwk, project_name)
+        # wait for the module to be reachable through COM
         deadline = time.monotonic() + timeout_s
         while not module and time.monotonic() < deadline:
             time.sleep(3)

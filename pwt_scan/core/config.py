@@ -68,6 +68,7 @@ class InspectorConfig:
     serial_property: str = ""       # customizable piece property that receives the serial (empty = skip)
     start_module_if_needed: bool = True   # open PolyWorks (if closed) + ModuleStart when the project is not open
     polyworks_exe: str = ""         # program used to open the .pwk when PolyWorks is closed; empty = Windows file association
+    inspector_package: str = "Premium"   # MODULE POLYWORKS_INSPECTOR START package (as recorded on the user's PC)
     launch_timeout_s: float = 180.0  # wait for the Workspace Manager after launching PolyWorks
     polyworks_version: str = "PolyWorks 2026 IR6"   # version in use (confirmed by user) - recorded with every real result
 
