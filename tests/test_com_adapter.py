@@ -424,3 +424,35 @@ def test_pdf_uses_first_report_when_not_configured(tmp_path):
     a, j = _play_inspector(fake)
     a.export_pdf(j, str(tmp_path / "x.pdf"))
     assert re.search(r'FILE EXPORT_FORMATTED_REPORT PDF \( ".*x\.pdf", "Off", "report 1" \)', "\n".join(fake.scripts))
+
+
+def test_module_start_null_then_waits_for_module(monkeypatch):
+    from pwt_scan.core import polyworks_com as pc
+    monkeypatch.setattr(pc, "IIMInspect", object(), raising=False)
+    monkeypatch.setattr("time.sleep", lambda s: None)
+
+    class Proj:
+        def CommandCenterCreate(self):
+            return FakeCC()
+
+    class Mod:
+        def QueryInterface(self, iid):
+            return self
+
+        def ProjectGetCurrent(self):
+            return Proj()
+
+    class WM:
+        gets = 0
+
+        def ModuleGet(self, pwk, name):
+            WM.gets += 1
+            return Mod() if WM.gets >= 3 else None
+
+        def ModuleStart(self, t, pwk, name):
+            return None
+
+    logs = []
+    cc = pc.inspector_command_center(WM(), r"C:\W\a.pwk", "IMPart", True, timeout_s=60, log=logs.append)
+    assert isinstance(cc, CommandCenter) and WM.gets == 3
+    assert "ModuleStart" in logs[0] and "แล้ว" in logs[-1]

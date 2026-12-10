@@ -318,12 +318,14 @@ class ComInspector(InspectorAdapter):
         from . import polyworks_com as pc
         try:
             if self._wm is None:
+                self.notes.append("เชื่อม PolyWorks Workspace Manager")
                 launch = (job.project_ref or "") if self.cfg.start_module_if_needed else None
                 self._wm = pc.connect_workspace_manager(self.cfg.workspace_manager_class, launch,
                                                         self.cfg.polyworks_exe, self.cfg.launch_timeout_s,
                                                         on_wait=self._abort_wait_if_cancelled)
             return pc.inspector_command_center(self._wm, job.project_ref, job.project_name,
-                                               self.cfg.start_module_if_needed)
+                                               self.cfg.start_module_if_needed, self.cfg.launch_timeout_s,
+                                               on_wait=self._abort_wait_if_cancelled, log=self.notes.append)
         except pc.ComError as e:
             raise StepError(str(e)) from e
 

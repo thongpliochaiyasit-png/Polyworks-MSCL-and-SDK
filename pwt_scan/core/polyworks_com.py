@@ -259,22 +259,46 @@ def connect_workspace_manager(class_id: str, launch_pwk: str | None = None, exe:
     return obj
 
 
-def inspector_command_center(wm, pwk_path: str, project_name: str, start_if_needed: bool) -> CommandCenter:
-    pwk = pwk_path or None          # None = current workspace (per IIMWorkspaceManager2 docs)
-    module = None
+def _module_get(wm, pwk, project_name):
     try:
-        module = wm.ModuleGet(pwk, project_name)
+        m = wm.ModuleGet(pwk, project_name)
+        return m if m else None
     except Exception:
-        module = None
+        return None
+
+
+def inspector_command_center(wm, pwk_path: str, project_name: str, start_if_needed: bool,
+                             timeout_s: float = 180.0, on_wait=None, log=None) -> CommandCenter:
+    import time
+    pwk = pwk_path or None          # None = current workspace (per IIMWorkspaceManager2 docs)
+    module = _module_get(wm, pwk, project_name)
     if not module:
         if not start_if_needed:
             raise ComError(f"Project '{project_name}' ไม่ได้เปิดอยู่ใน Inspector")
+        if log:
+            log(f"Project '{project_name}' ยังไม่ได้เปิด: สั่ง ModuleStart ( Inspector, '{pwk_path}', '{project_name}' )")
         try:
             module = wm.ModuleStart(E_PW_MODULE_TYPE_IMINSPECT, pwk, project_name)
+            module = module if module else None
         except Exception as e:
             raise ComError(f"เปิด Inspector กับ Project '{project_name}' ไม่ได้: {e}") from e
-    if not module:
-        raise ComError(f"ModuleStart ไม่คืน Inspector module ของ '{project_name}'")
+        # 2026 IR6: ModuleStart can return NULL while Inspector is still loading -> wait for ModuleGet
+        deadline = time.monotonic() + timeout_s
+        while not module and time.monotonic() < deadline:
+            time.sleep(3)
+            if on_wait:
+                on_wait()
+            module = _module_get(wm, pwk, project_name)
+        if not module:
+            running = []
+            try:
+                running = running_inspector_projects(wm)
+            except Exception:
+                pass
+            raise ComError(f"สั่งเปิด Project '{project_name}' แล้วรอ {int(timeout_s)} วินาที แต่ยังไม่พบใน Inspector "
+                           f"(Project ที่เปิดอยู่: {running or '-'}) ตรวจชื่อ Project และไฟล์ Workspace ในตั้งค่า")
+        if log:
+            log(f"เปิด Project '{project_name}' ใน Inspector แล้ว")
     insp = module.QueryInterface(IIMInspect)
     project = insp.ProjectGetCurrent()
     if not project:
