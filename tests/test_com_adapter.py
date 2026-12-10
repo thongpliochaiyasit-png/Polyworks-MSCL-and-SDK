@@ -442,8 +442,13 @@ def test_module_start_null_then_waits_for_module(monkeypatch):
         def ProjectGetCurrent(self):
             return Proj()
 
+    wmcc = FakeCC()
+
     class WM:
         gets = 0
+
+        def CommandCenterCreate(self):
+            return wmcc
 
         def ModuleGet(self, pwk, name):
             WM.gets += 1
@@ -455,4 +460,6 @@ def test_module_start_null_then_waits_for_module(monkeypatch):
     logs = []
     cc = pc.inspector_command_center(WM(), r"C:\W\a.pwk", "IMPart", True, timeout_s=60, log=logs.append)
     assert isinstance(cc, CommandCenter) and WM.gets == 3
-    assert "ModuleStart" in logs[0] and "แล้ว" in logs[-1]
+    assert 'FILE OPEN_WORKSPACE ( "C:\\W\\a.pwk" )' in wmcc.scripts[0]
+    assert wmcc.scripts[0].startswith('version "7.0"')
+    assert "OPEN_WORKSPACE" in logs[0] and "ModuleStart" in logs[1] and "แล้ว" in logs[-1]

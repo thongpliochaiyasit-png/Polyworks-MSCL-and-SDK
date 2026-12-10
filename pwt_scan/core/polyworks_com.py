@@ -259,6 +259,18 @@ def connect_workspace_manager(class_id: str, launch_pwk: str | None = None, exe:
     return obj
 
 
+def open_workspace(wm, pwk_path: str) -> None:
+    if '"' in pwk_path:
+        raise ComError(f"path มีเครื่องหมาย \" ใช้ไม่ได้: {pwk_path}")
+    try:
+        cc = CommandCenter(wm.CommandCenterCreate())
+        cc.run_script(f'FILE OPEN_WORKSPACE ( "{pwk_path}" )', "FILE OPEN_WORKSPACE")
+    except ComError:
+        raise
+    except Exception as e:
+        raise ComError(f"เปิด Workspace '{pwk_path}' ไม่ได้: {e}") from e
+
+
 def _module_get(wm, pwk, project_name):
     try:
         m = wm.ModuleGet(pwk, project_name)
@@ -275,8 +287,15 @@ def inspector_command_center(wm, pwk_path: str, project_name: str, start_if_need
     if not module:
         if not start_if_needed:
             raise ComError(f"Project '{project_name}' ไม่ได้เปิดอยู่ใน Inspector")
+        if pwk_path:
+            # Same command the Workspace Manager records when the user opens the workspace by hand
+            # (user's Command History, PolyWorks 2026 IR6): FILE OPEN_WORKSPACE ( "path" )
+            if log:
+                log(f"เปิด Workspace: FILE OPEN_WORKSPACE ( '{pwk_path}' )")
+            open_workspace(wm, pwk_path)
+            pwk = None              # the workspace is now the current one
         if log:
-            log(f"Project '{project_name}' ยังไม่ได้เปิด: สั่ง ModuleStart ( Inspector, '{pwk_path}', '{project_name}' )")
+            log(f"Project '{project_name}' ยังไม่ได้เปิด: สั่ง ModuleStart ( Inspector, current workspace, '{project_name}' )")
         try:
             module = wm.ModuleStart(E_PW_MODULE_TYPE_IMINSPECT, pwk, project_name)
             module = module if module else None
