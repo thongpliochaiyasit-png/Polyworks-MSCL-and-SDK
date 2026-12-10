@@ -20,8 +20,22 @@ IMWorkspaceManager_i.c / the registry). It is a setting; tools/inspector_probe.p
 from __future__ import annotations
 
 import sys
+import threading
 
 E_PW_MODULE_TYPE_IMINSPECT = 2
+CO_E_SERVER_EXEC_FAILURE = -2146959355      # 0x80080005
+_com_thread = threading.local()
+
+
+def ensure_com_thread() -> None:
+    """comtypes initialises COM only for the thread that imports it; the job worker is another
+    thread, so initialise it there (once per thread)."""
+    if AVAILABLE and not getattr(_com_thread, "ready", False):
+        try:
+            comtypes.CoInitializeEx(comtypes.COINIT_APARTMENTTHREADED)
+        except OSError:
+            pass                                   # already initialised in another mode
+        _com_thread.ready = True
 
 AVAILABLE = False
 _IMPORT_ERROR = ""
@@ -190,13 +204,19 @@ def connect_workspace_manager(class_id: str):
         raise ComError(f"เชื่อม COM ไม่ได้: {_IMPORT_ERROR} (ติดตั้งด้วย pip install comtypes)")
     if not class_id:
         raise ComError("ยังไม่ได้ระบุ COM class ของ Workspace Manager")
+    ensure_com_thread()
     try:
         try:
             obj = comtypes.client.GetActiveObject(class_id, interface=IIMWorkspaceManager2)
         except OSError:
             obj = comtypes.client.CreateObject(class_id, interface=IIMWorkspaceManager2)
     except Exception as e:
-        raise ComError(f"เชื่อม Workspace Manager ({class_id}) ไม่ได้: {e}") from e
+        hint = ""
+        if CO_E_SERVER_EXEC_FAILURE in (getattr(e, "winerror", None), getattr(e, "hresult", None)) \
+                or "-2146959355" in str(e):
+            hint = (" | เปิด PolyWorks Workspace Manager และ Project ไว้ก่อน และเปิดโปรแกรมนี้กับ PolyWorks"
+                    " ด้วยสิทธิ์ระดับเดียวกัน (ทั้งคู่ไม่ใช้ Run as administrator หรือใช้ทั้งคู่)")
+        raise ComError(f"เชื่อม Workspace Manager ({class_id}) ไม่ได้: {e}{hint}") from e
     return obj
 
 
