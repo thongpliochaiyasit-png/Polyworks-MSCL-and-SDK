@@ -281,6 +281,7 @@ def test_import_replaces_existing_data_object():
     sent = "\n".join(fake.scripts)
     assert 'TREEVIEW OBJECT SELECT ( { "IMPart.stl" }, "On" )' in sent
     assert re.search(r'FILE IMPORT_DATA POLYGONAL_MODEL \( ".*", "stl", "IMPart.stl" \)', sent)
+    assert sent.rstrip().endswith("PIECE PLAY_EXTRACTION")
 
 
 def test_import_added_as_new_object_is_moved_into_target():
@@ -295,6 +296,7 @@ def test_import_added_as_new_object_is_moved_into_target():
     assert 'EDIT OBJECT DELETE ( { "IMPart.stl (2)" } )' in sent
     assert fake.data_objects == ["IMPart.stl"]
     assert "DATA REPLACE FROM_SELECTED_ELEMENTS" in a.notes[0]
+    assert fake.scripts[-1].rstrip().endswith("PIECE PLAY_EXTRACTION")
 
 
 def test_import_not_replaced_is_detected_by_source_file():

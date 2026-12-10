@@ -186,6 +186,7 @@ STEP_MACROS = {
     "list_data": "03a_list_data.pwmacro",
     "data_info": "03b_data_info.pwmacro",
     "move_into_target": "03c_move_into_target.pwmacro",
+    "play_extraction": "03d_play_extraction.pwmacro",
     "measure": "04_measure.pwmacro",
     "list_sequences": "04p_list_sequences.pwmacro",
     "create_sequence": "04q_create_sequence.pwmacro",
@@ -408,6 +409,7 @@ class ComInspector(InspectorAdapter):
             info = self._run("data_info", job, {"OBJECT": msl_str(target)})
             if _int(_first(info, "pwt_pts")) == 0:
                 raise StepError(f"Data Object '{target}' ไม่มีจุดข้อมูลหลังย้าย")
+            self._play_extraction(job)
             return
         info = self._run("data_info", job, {"OBJECT": msl_str(target)})
         src = (_first(info, "pwt_src") or "").strip()
@@ -415,6 +417,12 @@ class ComInspector(InspectorAdapter):
             raise StepError(f"Data Object '{target}' ยังเป็นข้อมูลจากไฟล์ '{src}' ไม่ใช่สแกนใหม่ "
                             f"'{scan_path}' (Inspector ไม่ได้ replace)")
         self.notes.append(f"replace '{target}' แล้ว: ไฟล์ {src or '?'}, {_first(info, 'pwt_pts') or '?'} จุด")
+        self._play_extraction(job)
+
+    def _play_extraction(self, job):
+        """User requirement: always PIECE PLAY_EXTRACTION after the scan data was replaced."""
+        self._run("play_extraction", job)
+        self.notes.append("PIECE PLAY_EXTRACTION หลัง replace ข้อมูลแล้ว")
 
     def measure(self, job):
         p = self._project(job)
